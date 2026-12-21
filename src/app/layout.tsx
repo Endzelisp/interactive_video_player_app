@@ -28,11 +28,11 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'LinguaFrame — Interactive Video Platform',
+  title: 'Lana English — Interactive Video Platform',
   description:
     'An interactive video platform for English classes featuring ImageKit-hosted videos, exact timestamp pauses, and shareable student activities.',
   openGraph: {
-    title: 'LinguaFrame — Interactive Video Platform',
+    title: 'Lana English — Interactive Video Platform',
     description:
       'Manage a reusable ImageKit video library, build timestamped interactive checkpoints, and share public activity links with your students.',
     type: 'website',

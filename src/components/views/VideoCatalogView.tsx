@@ -434,14 +434,15 @@ export function VideoCatalogView() {
       </div>
 
       <header className="mb-8 border-b border-slate-200 pb-6">
-        <p className="text-xs font-medium text-teal-800">
-          Reusable library · ImageKit source only
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-slate-950">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-slate-950">
           Video library
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
-          Upload a video once and reuse it across multiple activities with different levels or pauses. In production, uploads are signed server-side via <span className="font-mono text-slate-800">/api/imagekit/auth</span>.
+          {isLoading
+            ? 'Loading your video library...'
+            : db.videos.length > 0
+              ? 'Here are all the videos you have uploaded so far.'
+              : 'Start uploading some videos to create activities.'}
         </p>
       </header>
 
@@ -683,7 +684,7 @@ export function VideoCatalogView() {
             {isLoading ? (
               <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
-                Loading videos from Supabase...
+                Loading videos
               </div>
             ) : db.videos.length === 0 ? (
               <div className="p-12 text-center text-sm text-slate-500">
