@@ -44,5 +44,9 @@ next-env.d.ts
 # cache
 .cache
 .eslintcache
+# turbo/swc
 .turbo
 .swc
+
+# local uploaded videos
+/.uploads/

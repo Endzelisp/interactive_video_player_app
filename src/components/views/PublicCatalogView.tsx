@@ -32,7 +32,7 @@ export function PublicCatalogView() {
   }, [db]);
 
   const levels = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(['A1']);
     publishedBundles.forEach(({ activity, video }) => {
       const lvl = activity.level || video.level;
       if (lvl) set.add(lvl);

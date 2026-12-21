@@ -1,154 +1,320 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
-  Link as LinkIcon,
+  Loader2,
   Plus,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
 import {
   getVideoUsageCount,
   hasSessionBlobVideo,
-  registerSessionVideoUrl,
 } from '@/data/store';
 import {
   formatTimestamp,
-  generateId,
+  isDemoPlaceholderUrl,
   readLocalVideoDuration,
-  slugify,
-  validateImageKitUrl,
 } from '@/utils/media';
+
+const CEFR_LEVELS = [
+  'A1',
+  'A1+',
+  'A2',
+  'A2+',
+  'B1',
+  'B1+',
+  'B2',
+  'B2+',
+  'C1',
+] as const;
+
+const ACCEPTED_VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|ogg|ogv)$/i;
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+interface UploadResponsePayload {
+  id?: string;
+  storage?: 'imagekit' | 'local';
+  imagekit_file_id?: string;
+  imagekit_path?: string;
+  video_url?: string;
+  error?: string;
+}
+
+function uploadVideoWithProgress(
+  formData: FormData,
+  onProgress: (pct: number) => void,
+): Promise<{ status: number; payload: UploadResponsePayload }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/videos/upload');
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(100, Math.round((event.loaded / event.total) * 100));
+        onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      let payload: UploadResponsePayload = {};
+      try {
+        payload = JSON.parse(xhr.responseText || '{}') as UploadResponsePayload;
+      } catch {
+        payload = { error: 'Unexpected server response.' };
+      }
+      resolve({ status: xhr.status, payload });
+    };
+
+    xhr.onerror = () => {
+      reject(new Error('network_error'));
+    };
+
+    xhr.send(formData);
+  });
+}
 
 export function VideoCatalogView() {
   const { db, addVideo, deleteVideo } = useDatabase();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [mode, setMode] = useState<'upload' | 'url'>('upload');
+  const prepIntervalRef = useRef<number | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const prepTokenRef = useRef(0);
 
   const [title, setTitle] = useState('');
-  const [language, setLanguage] = useState('English');
-  const [level, setLevel] = useState('B1');
-  const [durationInput, setDurationInput] = useState('60');
-  const [imagekitUrl, setImagekitUrl] = useState('');
+  const [level, setLevel] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [detectedDuration, setDetectedDuration] = useState<number | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [prepProgress, setPrepProgress] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const clearPrepTimer = () => {
+    if (prepIntervalRef.current !== null) {
+      window.clearInterval(prepIntervalRef.current);
+      prepIntervalRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    previewUrlRef.current = previewUrl;
+  }, [previewUrl]);
+
+  useEffect(() => {
+    return () => {
+      clearPrepTimer();
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+    };
+  }, []);
+
+  const clearSelectedFile = () => {
+    prepTokenRef.current += 1;
+    clearPrepTimer();
+    setSelectedFile(null);
+    setDetectedDuration(null);
+    setIsPreparing(false);
+    setPrepProgress(0);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleFileChange = async (file: File | null) => {
     setError(null);
     setFeedback(null);
+
     if (!file) {
-      setSelectedFile(null);
-      setDetectedDuration(null);
+      clearSelectedFile();
       return;
     }
-    if (!file.type.startsWith('video/')) {
+
+    const isVideoMime = file.type.startsWith('video/');
+    const isVideoExt = ACCEPTED_VIDEO_EXT_RE.test(file.name);
+    if (!isVideoMime && !isVideoExt) {
       setError('Please select a valid video file (MP4, WebM, or MOV).');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
+
+    const token = prepTokenRef.current + 1;
+    prepTokenRef.current = token;
+    clearPrepTimer();
+
+    const nextPreviewUrl = URL.createObjectURL(file);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return nextPreviewUrl;
+    });
+
     setSelectedFile(file);
-    if (!title.trim()) {
-      setTitle(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '));
-    }
-    const duration = await readLocalVideoDuration(file);
+    setDetectedDuration(null);
+    setIsPreparing(true);
+    setPrepProgress(18);
+
+    prepIntervalRef.current = window.setInterval(() => {
+      setPrepProgress((prev) => (prev < 88 ? prev + 12 : prev));
+    }, 110);
+
+    const [duration] = await Promise.all([
+      readLocalVideoDuration(file),
+      new Promise((resolve) => window.setTimeout(resolve, 650)),
+    ]);
+
+    if (prepTokenRef.current !== token) return;
+
+    clearPrepTimer();
     setDetectedDuration(duration);
-    setDurationInput(String(Math.round(duration)));
+    setPrepProgress(100);
+    window.setTimeout(() => {
+      if (prepTokenRef.current === token) {
+        setIsPreparing(false);
+      }
+    }, 180);
   };
 
-  const handleSubmitUpload = (e: React.FormEvent) => {
+  const handleDragOver = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isUploading && !isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    if (isUploading) return;
+    const file = e.dataTransfer.files?.[0] || null;
+    void handleFileChange(file);
+  };
+
+  const handleSubmitUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setFeedback(null);
 
-    if (!title.trim()) {
-      setError('Please enter a title for the video in the catalog.');
-      return;
-    }
     if (!selectedFile) {
       setError('Please choose a video file before saving.');
       return;
     }
-
-    const id = generateId('vid');
-    const safeSlug = slugify(title) || id;
-    const ext = selectedFile.name.split('.').pop()?.toLowerCase() || 'mp4';
-    const path = `/videos/${slugify(language) || 'english'}/${safeSlug}.${ext}`;
-    const objectUrl = URL.createObjectURL(selectedFile);
-    registerSessionVideoUrl(id, objectUrl);
-
-    const parsedDuration = Math.max(
-      1,
-      detectedDuration || Number.parseFloat(durationInput) || 60,
-    );
-
-    addVideo({
-      id,
-      title: title.trim(),
-      imagekit_file_id: `ik_pending_${id}`,
-      imagekit_path: path,
-      video_url: `https://ik.imagekit.io/your-endpoint${path}`,
-      duration_seconds: parsedDuration,
-      thumbnail_url: null,
-      language: language.trim() || null,
-      level: level.trim() || null,
-    });
-
-    setTitle('');
-    setSelectedFile(null);
-    setDetectedDuration(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    setFeedback(
-      'Video added to the library. You can play it inside the builder during this session and reuse it across multiple activities.',
-    );
-  };
-
-  const handleSubmitUrl = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setFeedback(null);
-
+    if (isPreparing) {
+      setError('Please wait a moment while the video preview finishes loading.');
+      return;
+    }
     if (!title.trim()) {
-      setError('Please enter a descriptive title for the video.');
+      setError('Please enter a catalog title before saving.');
       return;
     }
-    const check = validateImageKitUrl(imagekitUrl);
-    if (!check.valid || !check.normalizedUrl || !check.extractedPath) {
-      setError(check.error || 'Invalid ImageKit URL.');
+    if (!level) {
+      setError('Please select a CEFR level before saving.');
       return;
     }
 
-    const parsedDuration = Math.max(1, Number.parseFloat(durationInput) || 60);
-    addVideo({
-      title: title.trim(),
-      imagekit_file_id: `ik_${generateId('file')}`,
-      imagekit_path: check.extractedPath,
-      video_url: check.normalizedUrl,
-      duration_seconds: parsedDuration,
-      thumbnail_url: null,
-      language: language.trim() || null,
-      level: level.trim() || null,
-    });
+    setIsUploading(true);
+    setUploadProgress(4);
+    try {
+      const duration =
+        detectedDuration ?? (await readLocalVideoDuration(selectedFile));
+      const parsedDuration = Math.max(1, duration || 60);
 
-    setTitle('');
-    setImagekitUrl('');
-    setFeedback('ImageKit video registered in the reusable library.');
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('title', title.trim());
+
+      const { status, payload } = await uploadVideoWithProgress(
+        formData,
+        (pct) => setUploadProgress(pct),
+      );
+
+      if (
+        status < 200 ||
+        status >= 300 ||
+        !payload.id ||
+        !payload.video_url ||
+        !payload.imagekit_path ||
+        !payload.imagekit_file_id
+      ) {
+        setError(payload.error || 'Could not upload the video. Please try again.');
+        return;
+      }
+
+      addVideo({
+        id: payload.id,
+        title: title.trim(),
+        imagekit_file_id: payload.imagekit_file_id,
+        imagekit_path: payload.imagekit_path,
+        video_url: payload.video_url,
+        duration_seconds: parsedDuration,
+        thumbnail_url: null,
+        language: 'English',
+        level,
+      });
+
+      setTitle('');
+      setLevel('');
+      clearSelectedFile();
+      setFeedback(
+        payload.storage === 'imagekit'
+          ? 'Video uploaded to ImageKit and added to your library.'
+          : 'Video uploaded and ready to use across activities and shareable links.',
+      );
+    } catch {
+      setError('Network error while uploading the video. Please try again.');
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
   };
 
-  const handleDelete = (videoId: string) => {
+  const handleDelete = (videoId: string, videoUrl: string) => {
     setDeleteError(null);
     const result = deleteVideo(videoId);
     if (!result.ok) {
       setDeleteError(result.reason);
+      return;
+    }
+    if (videoUrl.startsWith('/api/videos/')) {
+      void fetch(videoUrl, { method: 'DELETE' }).catch(() => {});
     }
   };
+
+  const dropzoneStateClass = isUploading
+    ? 'border-teal-400 bg-teal-50/40'
+    : isDragging
+      ? 'border-teal-700 bg-teal-50'
+      : isPreparing
+        ? 'border-teal-400 bg-teal-50/35'
+        : selectedFile
+          ? 'border-emerald-300 bg-emerald-50/35 hover:border-teal-600'
+          : 'border-slate-300 bg-slate-50 hover:border-teal-600 hover:bg-teal-50/30';
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10">
@@ -176,169 +342,167 @@ export function VideoCatalogView() {
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-5">
-          <div
-            className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
-            role="tablist"
-            aria-label="Method to add video"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'upload'}
-              onClick={() => {
-                setMode('upload');
-                setError(null);
-              }}
-              className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                mode === 'upload'
-                  ? 'bg-white text-slate-950 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950'
-              }`}
-            >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              Upload file
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'url'}
-              onClick={() => {
-                setMode('url');
-                setError(null);
-              }}
-              className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                mode === 'url'
-                  ? 'bg-white text-slate-950 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950'
-              }`}
-            >
-              <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              ImageKit URL
-            </button>
-          </div>
+          <form onSubmit={handleSubmitUpload} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold text-slate-700">
+                Video file (MP4, WebM, or MOV)
+              </span>
+              <label
+                htmlFor="video-file-input"
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`relative flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-dashed px-4 py-5 text-center transition-colors ${dropzoneStateClass}`}
+              >
+                {isUploading && selectedFile ? (
+                  <div className="flex w-full flex-col items-center gap-3 py-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                      <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+                      <span>
+                        {uploadProgress < 100
+                          ? `Uploading video... ${uploadProgress}%`
+                          : 'Finishing upload...'}
+                      </span>
+                    </div>
+                    <p className="max-w-full truncate text-xs text-slate-600">
+                      {selectedFile.name} · {formatFileSize(selectedFile.size)}
+                    </p>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-teal-100">
+                      <div
+                        className="h-full rounded-full bg-teal-700 transition-[width] duration-200 ease-out"
+                        style={{ width: `${Math.max(4, uploadProgress)}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : isPreparing && selectedFile ? (
+                  <div className="flex w-full flex-col items-center gap-3 py-1">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                      <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+                      <span>Loading video... {prepProgress}%</span>
+                    </div>
+                    <p className="max-w-full truncate text-xs text-slate-600">
+                      {selectedFile.name} · {formatFileSize(selectedFile.size)}
+                    </p>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-teal-100">
+                      <div
+                        className="h-full rounded-full bg-teal-600 transition-[width] duration-150 ease-out"
+                        style={{ width: `${prepProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : selectedFile ? (
+                  <div className="flex w-full items-center gap-3 text-left">
+                    <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-900">
+                      {previewUrl && (
+                        <video
+                          src={`${previewUrl}#t=0.5`}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {selectedFile.name}
+                      </p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          Ready
+                          {detectedDuration
+                            ? ` · ${formatTimestamp(detectedDuration)}`
+                            : ''}
+                          {' · '}
+                          {formatFileSize(selectedFile.size)}
+                        </span>
+                      </p>
+                      <span className="mt-1 inline-block text-xs font-medium text-teal-800 underline underline-offset-2">
+                        Change video
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        clearSelectedFile();
+                      }}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
+                      aria-label="Remove selected video"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <Upload className="h-5 w-5 text-teal-700" aria-hidden="true" />
+                    <p className="text-sm font-medium text-slate-900">
+                      Choose a video from your computer
+                    </p>
+                  </>
+                )}
 
-          <form
-            onSubmit={mode === 'upload' ? handleSubmitUpload : handleSubmitUrl}
-            className="flex flex-col gap-4"
-          >
-            {mode === 'upload' ? (
-              <div className="flex flex-col gap-2">
-                <label className="text-xs font-semibold text-slate-700">
-                  Video file (MP4, WebM, or MOV)
-                </label>
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition-colors hover:border-teal-600 hover:bg-teal-50/30"
-                >
-                  <Upload className="h-5 w-5 text-teal-700" aria-hidden="true" />
-                  <p className="text-sm font-medium text-slate-900">
-                    {selectedFile ? selectedFile.name : 'Choose a video from your computer'}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {selectedFile && detectedDuration
-                      ? `Detected duration: ${formatTimestamp(detectedDuration)}`
-                      : 'Direct browser preview (simulates ImageKit signed upload)'}
-                  </p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime"
-                    className="hidden"
-                    onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="ik-url"
-                  className="text-xs font-semibold text-slate-700"
-                >
-                  Public ImageKit URL
-                </label>
                 <input
-                  id="ik-url"
-                  type="url"
-                  value={imagekitUrl}
+                  id="video-file-input"
+                  ref={fileInputRef}
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,video/*"
+                  className="sr-only"
+                  disabled={isUploading}
                   onChange={(e) => {
-                    setImagekitUrl(e.target.value);
-                    setError(null);
+                    void handleFileChange(e.target.files?.[0] || null);
                   }}
-                  placeholder="https://ik.imagekit.io/your_id/videos/lesson.mp4"
-                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
                 />
-                <p className="text-xs text-slate-500">
-                  YouTube, Vimeo, and other external embeds are not accepted.
-                </p>
-              </div>
-            )}
+              </label>
+            </div>
 
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="video-title"
                 className="text-xs font-semibold text-slate-700"
               >
-                Catalog title
+                Catalog title <span className="text-red-600" aria-hidden="true">*</span>
               </label>
               <input
                 id="video-title"
                 type="text"
+                required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                disabled={isUploading}
                 placeholder="e.g. Short interview at a local market"
-                className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="video-lang"
-                  className="text-xs font-semibold text-slate-700"
-                >
-                  Subject
-                </label>
-                <input
-                  id="video-lang"
-                  type="text"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="video-level"
-                  className="text-xs font-semibold text-slate-700"
-                >
-                  Level
-                </label>
-                <input
-                  id="video-level"
-                  type="text"
-                  value={level}
-                  onChange={(e) => setLevel(e.target.value)}
-                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="video-duration"
-                  className="text-xs font-semibold text-slate-700"
-                >
-                  Seconds
-                </label>
-                <input
-                  id="video-duration"
-                  type="number"
-                  min={1}
-                  value={durationInput}
-                  onChange={(e) => setDurationInput(e.target.value)}
-                  className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm tabular-nums text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
-                />
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="video-level"
+                className="text-xs font-semibold text-slate-700"
+              >
+                Level <span className="text-red-600" aria-hidden="true">*</span>
+              </label>
+              <select
+                id="video-level"
+                required
+                value={level}
+                onChange={(e) => setLevel(e.target.value)}
+                disabled={isUploading}
+                className={`min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60 ${
+                  level ? 'text-slate-900' : 'text-slate-400'
+                }`}
+              >
+                <option value="" disabled>
+                  Select level
+                </option>
+                {CEFR_LEVELS.map((cefr) => (
+                  <option key={cefr} value={cefr} className="text-slate-900">
+                    {cefr}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {error && (
@@ -366,9 +530,19 @@ export function VideoCatalogView() {
 
             <button
               type="submit"
-              className="mt-1 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800"
+              disabled={isUploading || isPreparing}
+              className="mt-1 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Save to library
+              {(isUploading || isPreparing) && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              )}
+              {isUploading
+                ? uploadProgress < 100
+                  ? `Uploading ${uploadProgress}%...`
+                  : 'Finishing upload...'
+                : isPreparing
+                  ? 'Loading video...'
+                  : 'Save to library'}
             </button>
           </form>
         </section>
@@ -394,6 +568,9 @@ export function VideoCatalogView() {
             {db.videos.map((video) => {
               const usage = getVideoUsageCount(db, video.id);
               const localActive = hasSessionBlobVideo(video.id);
+              const isRealPlayable =
+                localActive ||
+                (Boolean(video.video_url) && !isDemoPlaceholderUrl(video.video_url));
 
               return (
                 <article
@@ -408,9 +585,17 @@ export function VideoCatalogView() {
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
+                    ) : isRealPlayable ? (
+                      <video
+                        src={video.video_url}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 px-3 text-center text-xs text-white/90">
-                        {localActive ? 'Local video ready' : 'ImageKit Video'}
+                        ImageKit Video
                       </div>
                     )}
                   </div>
@@ -444,7 +629,7 @@ export function VideoCatalogView() {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => handleDelete(video.id)}
+                      onClick={() => handleDelete(video.id, video.video_url)}
                       className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
                       aria-label={`Delete ${video.title}`}
                     >

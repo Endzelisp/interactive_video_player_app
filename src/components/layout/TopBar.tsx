@@ -6,9 +6,7 @@ import { usePathname } from 'next/navigation';
 export function TopBar() {
   const pathname = usePathname() || '/';
 
-  const isCatalog = pathname === '/';
-  const isAdminList = pathname === '/admin';
-  const isVideos = pathname === '/admin/videos';
+  const isAdminList = pathname.startsWith('/admin');
   const isNew = pathname === '/admin/activities/new';
 
   const linkClass = (active: boolean) =>
@@ -30,18 +28,9 @@ export function TopBar() {
         </Link>
 
         {/* Zone 2: Concise single-line navigation */}
-        <nav className="hidden items-center gap-6 md:flex" aria-label="Main navigation">
-          <Link href="/" className={linkClass(isCatalog)}>
-            Catalog
-          </Link>
+        <nav className="flex items-center gap-6" aria-label="Main navigation">
           <Link href="/admin" className={linkClass(isAdminList)}>
             Teacher Panel
-          </Link>
-          <Link href="/admin/videos" className={linkClass(isVideos)}>
-            Videos
-          </Link>
-          <Link href="/login" className={linkClass(pathname === '/login')}>
-            Sign in
           </Link>
         </nav>
 
