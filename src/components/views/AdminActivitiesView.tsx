@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import {
+  AlertCircle,
   Check,
   Copy,
   ExternalLink,
   Film,
+  Loader2,
   Pencil,
   Plus,
-  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
@@ -20,9 +21,10 @@ import {
 import { formatTimestamp } from '@/utils/media';
 
 export function AdminActivitiesView() {
-  const { db, togglePublished, deleteActivity, resetDemoData } = useDatabase();
+  const { db, isLoading, dbError, togglePublished, deleteActivity } = useDatabase();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'published' | 'draft'>('all');
 
   const filtered = db.activities.filter((a) => {
@@ -108,21 +110,40 @@ export function AdminActivitiesView() {
             </button>
           ))}
         </div>
-
-        <button
-          type="button"
-          onClick={resetDemoData}
-          className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900 whitespace-nowrap shrink-0"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Restore sample data
-        </button>
       </div>
 
+      {(dbError || actionError) && (
+        <div
+          className="mb-5 flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+          role="alert"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+            <span>{actionError || dbError}</span>
+          </div>
+          {actionError && (
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="font-semibold underline shrink-0"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        {filtered.length === 0 ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500">
+            <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+            Loading activities from Supabase...
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="p-12 text-center text-sm text-slate-600">
-            No activities match this filter.
+            {db.activities.length === 0
+              ? 'No activities yet. Upload a video in the Video library and click New activity to create your first lesson.'
+              : 'No activities match this filter.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -171,7 +192,11 @@ export function AdminActivitiesView() {
                       <td className="px-5 py-4">
                         <button
                           type="button"
-                          onClick={() => togglePublished(activity.id)}
+                          onClick={async () => {
+                            setActionError(null);
+                            const res = await togglePublished(activity.id);
+                            if (!res.ok) setActionError(res.error);
+                          }}
                           className={`text-xs font-semibold underline decoration-dotted underline-offset-4 transition-colors whitespace-nowrap ${
                             activity.is_published
                               ? 'text-emerald-800 hover:text-emerald-950'
@@ -223,8 +248,10 @@ export function AdminActivitiesView() {
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  deleteActivity(activity.id);
+                                onClick={async () => {
+                                  setActionError(null);
+                                  const res = await deleteActivity(activity.id);
+                                  if (!res.ok) setActionError(res.error);
                                   setConfirmDeleteId(null);
                                 }}
                                 className="inline-flex min-h-[34px] items-center rounded-md bg-red-700 px-2.5 text-xs font-semibold text-white hover:bg-red-800 whitespace-nowrap shrink-0"

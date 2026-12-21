@@ -10,6 +10,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  Loader2,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -67,7 +68,7 @@ export function ActivityBuilderView({
   activityId,
   preselectedVideoId,
 }: ActivityBuilderViewProps) {
-  const { db, saveActivity } = useDatabase();
+  const { db, isLoading, dbError, saveActivity } = useDatabase();
 
   const existingBundle = useMemo(() => {
     if (!activityId) return null;
@@ -139,8 +140,23 @@ export function ActivityBuilderView({
   const [error, setError] = useState<string | null>(null);
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Sync when client-side localStorage finishes hydrating an existing activity
+  // Sync default video once Supabase catalog finishes loading for new activities
+  useEffect(() => {
+    if (activityId || videoId || db.videos.length === 0) return;
+    const preferred =
+      preselectedVideoId && db.videos.some((v) => v.id === preselectedVideoId)
+        ? db.videos.find((v) => v.id === preselectedVideoId)
+        : db.videos[0];
+    if (preferred) {
+      setVideoId(preferred.id);
+      if (preferred.language) setLanguage(preferred.language);
+      if (preferred.level) setLevel(preferred.level);
+    }
+  }, [activityId, db.videos, preselectedVideoId, videoId]);
+
+  // Sync when Supabase catalog finishes loading an existing activity
   useEffect(() => {
     if (activityId && existingBundle && initializedFor !== `hydrated-${activityId}`) {
       setTitle(existingBundle.activity.title);
@@ -366,7 +382,7 @@ export function ActivityBuilderView({
     setSelectedQuestionIdx(0);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setError(null);
     setSavedSlug(null);
 
@@ -415,20 +431,30 @@ export function ActivityBuilderView({
       }
     }
 
-    const saved = saveActivity({
-      id: existingBundle?.activity.id,
-      title,
-      slug: slug || title,
-      video_id: selectedVideo.id,
-      description: description || null,
-      language: language || null,
-      level: level || null,
-      is_published: isPublished,
-      checkpoints,
-    });
+    setIsSaving(true);
+    try {
+      const result = await saveActivity({
+        id: existingBundle?.activity.id,
+        title,
+        slug: slug || title,
+        video_id: selectedVideo.id,
+        description: description || null,
+        language: language || null,
+        level: level || null,
+        is_published: isPublished,
+        checkpoints,
+      });
 
-    setSlug(saved.slug);
-    setSavedSlug(saved.slug);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      setSlug(result.activity.slug);
+      setSavedSlug(result.activity.slug);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCopySavedLink = async () => {
@@ -444,12 +470,24 @@ export function ActivityBuilderView({
     window.setTimeout(() => setCopiedLink(false), 2000);
   };
 
+  if (activityId && isLoading && !existingBundle) {
+    return (
+      <main className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-6 py-24 text-sm text-slate-600">
+        <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+        Loading activity from Supabase...
+      </main>
+    );
+  }
+
   if (activityId && !existingBundle) {
     return (
       <main className="mx-auto max-w-3xl px-6 py-20 text-center">
         <h1 className="font-display text-3xl font-semibold text-slate-950">
           Activity not found
         </h1>
+        {dbError && (
+          <p className="mt-3 text-sm text-red-700">{dbError}</p>
+        )}
         <Link
           href="/admin"
           className="mt-6 inline-flex min-h-[40px] items-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white"
@@ -488,21 +526,23 @@ export function ActivityBuilderView({
           )}
           <button
             type="button"
-            onClick={handleSave}
-            className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
+            onClick={() => void handleSave()}
+            disabled={isSaving}
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap shrink-0"
           >
-            Save activity
+            {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {isSaving ? 'Saving...' : 'Save activity'}
           </button>
         </div>
       </div>
 
-      {error && (
+      {(error || dbError) && (
         <div
           className="mb-6 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
           role="alert"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
-          <span>{error}</span>
+          <span>{error || dbError}</span>
         </div>
       )}
 

@@ -11,7 +11,7 @@ import {
 import { formatTimestamp } from '@/utils/media';
 
 export function PublicCatalogView() {
-  const { db } = useDatabase();
+  const { db, isLoading } = useDatabase();
   const [selectedLevel, setSelectedLevel] = useState<string>('All levels');
 
   const publishedBundles = useMemo(() => {
@@ -165,10 +165,16 @@ export function PublicCatalogView() {
           )}
         </div>
 
-        {visibleBundles.length === 0 ? (
+        {isLoading ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
+            <p className="text-sm text-slate-500">Loading activities...</p>
+          </div>
+        ) : visibleBundles.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
             <p className="text-sm text-slate-600">
-              No published activities match this level.
+              {publishedBundles.length === 0
+                ? 'No published activities yet. Upload a video and create your first lesson from the teacher panel.'
+                : 'No published activities match this level.'}
             </p>
           </div>
         ) : (

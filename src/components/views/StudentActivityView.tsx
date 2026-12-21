@@ -14,7 +14,7 @@ interface StudentActivityViewProps {
 }
 
 export function StudentActivityView({ slug }: StudentActivityViewProps) {
-  const { db } = useDatabase();
+  const { db, isLoading } = useDatabase();
 
   const bundle = useMemo(() => {
     const activity = db.activities.find((a) => a.slug === slug);
@@ -28,6 +28,14 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
     seconds: number;
     openOverlay?: boolean;
   } | null>(null);
+
+  if (isLoading && !bundle) {
+    return (
+      <main className="mx-auto max-w-3xl px-6 py-20 text-center text-sm text-slate-600">
+        Loading activity...
+      </main>
+    );
+  }
 
   if (!bundle) {
     return (

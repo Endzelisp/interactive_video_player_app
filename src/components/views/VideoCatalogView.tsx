@@ -19,8 +19,10 @@ import {
 } from '@/data/store';
 import {
   formatTimestamp,
+  generateId,
   isDemoPlaceholderUrl,
   readLocalVideoDuration,
+  slugify,
 } from '@/utils/media';
 
 const CEFR_LEVELS = [
@@ -53,13 +55,30 @@ interface UploadResponsePayload {
   error?: string;
 }
 
-function uploadVideoWithProgress(
+interface ImageKitAuthPayload {
+  token?: string;
+  expire?: number;
+  signature?: string;
+  publicKey?: string;
+  urlEndpoint?: string;
+  error?: string;
+}
+
+interface ImageKitDirectUploadResponse {
+  fileId?: string;
+  filePath?: string;
+  url?: string;
+  message?: string;
+}
+
+function sendFormDataWithProgress<T>(
+  url: string,
   formData: FormData,
   onProgress: (pct: number) => void,
-): Promise<{ status: number; payload: UploadResponsePayload }> {
+): Promise<{ status: number; payload: T | null; rawText: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/videos/upload');
+    xhr.open('POST', url);
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
@@ -69,13 +88,13 @@ function uploadVideoWithProgress(
     };
 
     xhr.onload = () => {
-      let payload: UploadResponsePayload = {};
+      let payload: T | null = null;
       try {
-        payload = JSON.parse(xhr.responseText || '{}') as UploadResponsePayload;
+        payload = JSON.parse(xhr.responseText || '{}') as T;
       } catch {
-        payload = { error: 'Unexpected server response.' };
+        payload = null;
       }
-      resolve({ status: xhr.status, payload });
+      resolve({ status: xhr.status, payload, rawText: xhr.responseText || '' });
     };
 
     xhr.onerror = () => {
@@ -87,7 +106,7 @@ function uploadVideoWithProgress(
 }
 
 export function VideoCatalogView() {
-  const { db, addVideo, deleteVideo } = useDatabase();
+  const { db, isLoading, dbError, addVideo, deleteVideo } = useDatabase();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const prepIntervalRef = useRef<number | null>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -245,29 +264,112 @@ export function VideoCatalogView() {
         detectedDuration ?? (await readLocalVideoDuration(selectedFile));
       const parsedDuration = Math.max(1, duration || 60);
 
+      const authRes = await fetch('/api/imagekit/auth', { cache: 'no-store' });
+
+      if (authRes.ok) {
+        const auth = (await authRes.json()) as ImageKitAuthPayload;
+        if (!auth.token || !auth.expire || !auth.signature || !auth.publicKey) {
+          setError('ImageKit returned incomplete upload credentials.');
+          return;
+        }
+
+        const videoId = generateId('vid');
+        const safeSlug = slugify(title) || 'lesson-video';
+        const namePart = selectedFile.name.split('.').pop()?.toLowerCase() || 'mp4';
+        const fileName = `${safeSlug}-${videoId.slice(-8)}.${namePart}`;
+
+        const ikForm = new FormData();
+        ikForm.append('file', selectedFile);
+        ikForm.append('fileName', fileName);
+        ikForm.append('publicKey', auth.publicKey);
+        ikForm.append('signature', auth.signature);
+        ikForm.append('expire', String(auth.expire));
+        ikForm.append('token', auth.token);
+        ikForm.append('folder', '/videos/english');
+        ikForm.append('useUniqueFileName', 'true');
+
+        const { status, payload } =
+          await sendFormDataWithProgress<ImageKitDirectUploadResponse>(
+            'https://upload.imagekit.io/api/v1/files/upload',
+            ikForm,
+            (pct) => setUploadProgress(pct),
+          );
+
+        if (
+          status < 200 ||
+          status >= 300 ||
+          !payload?.fileId ||
+          !payload?.url
+        ) {
+          setError(
+            payload?.message ||
+              `ImageKit upload failed (HTTP ${status}). Please try again.`,
+          );
+          return;
+        }
+
+        const saved = await addVideo({
+          title: title.trim(),
+          imagekit_file_id: payload.fileId,
+          imagekit_path: payload.filePath || `/videos/english/${fileName}`,
+          video_url: payload.url,
+          duration_seconds: parsedDuration,
+          thumbnail_url: null,
+          language: 'English',
+          level,
+        });
+
+        if (!saved.ok) {
+          setError(
+            `Video reached ImageKit, but could not be saved in Supabase: ${saved.error}`,
+          );
+          return;
+        }
+
+        setTitle('');
+        setLevel('');
+        clearSelectedFile();
+        setFeedback('Video uploaded to ImageKit and saved to your Supabase library.');
+        return;
+      }
+
+      if (authRes.status !== 503) {
+        const authErr = (await authRes.json().catch(() => ({}))) as ImageKitAuthPayload;
+        setError(
+          authErr.error ||
+            `Could not authorize video upload (HTTP ${authRes.status}).`,
+        );
+        return;
+      }
+
+      // Fallback to local server storage only when ImageKit is not configured (HTTP 503).
       const formData = new FormData();
       formData.append('file', selectedFile);
       formData.append('title', title.trim());
 
-      const { status, payload } = await uploadVideoWithProgress(
-        formData,
-        (pct) => setUploadProgress(pct),
-      );
+      const { status, payload } =
+        await sendFormDataWithProgress<UploadResponsePayload>(
+          '/api/videos/upload',
+          formData,
+          (pct) => setUploadProgress(pct),
+        );
 
       if (
         status < 200 ||
         status >= 300 ||
-        !payload.id ||
-        !payload.video_url ||
-        !payload.imagekit_path ||
-        !payload.imagekit_file_id
+        !payload?.id ||
+        !payload?.video_url ||
+        !payload?.imagekit_path ||
+        !payload?.imagekit_file_id
       ) {
-        setError(payload.error || 'Could not upload the video. Please try again.');
+        setError(
+          payload?.error ||
+            `Upload failed (HTTP ${status}). Please try a smaller file or configure ImageKit.`,
+        );
         return;
       }
 
-      addVideo({
-        id: payload.id,
+      const saved = await addVideo({
         title: title.trim(),
         imagekit_file_id: payload.imagekit_file_id,
         imagekit_path: payload.imagekit_path,
@@ -278,13 +380,16 @@ export function VideoCatalogView() {
         level,
       });
 
+      if (!saved.ok) {
+        setError(saved.error);
+        return;
+      }
+
       setTitle('');
       setLevel('');
       clearSelectedFile();
       setFeedback(
-        payload.storage === 'imagekit'
-          ? 'Video uploaded to ImageKit and added to your library.'
-          : 'Video uploaded and ready to use across activities and shareable links.',
+        'Video uploaded and ready to use across activities and shareable links.',
       );
     } catch {
       setError('Network error while uploading the video. Please try again.');
@@ -294,11 +399,11 @@ export function VideoCatalogView() {
     }
   };
 
-  const handleDelete = (videoId: string, videoUrl: string) => {
+  const handleDelete = async (videoId: string, videoUrl: string) => {
     setDeleteError(null);
-    const result = deleteVideo(videoId);
+    const result = await deleteVideo(videoId);
     if (!result.ok) {
-      setDeleteError(result.reason);
+      setDeleteError(result.error);
       return;
     }
     if (videoUrl.startsWith('/api/videos/')) {
@@ -548,6 +653,16 @@ export function VideoCatalogView() {
         </section>
 
         <section className="lg:col-span-7">
+          {dbError && (
+            <div
+              className="mb-4 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+              role="alert"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+              <span>{dbError}</span>
+            </div>
+          )}
+
           {deleteError && (
             <div
               className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950"
@@ -565,80 +680,91 @@ export function VideoCatalogView() {
           )}
 
           <div className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
-            {db.videos.map((video) => {
-              const usage = getVideoUsageCount(db, video.id);
-              const localActive = hasSessionBlobVideo(video.id);
-              const isRealPlayable =
-                localActive ||
-                (Boolean(video.video_url) && !isDemoPlaceholderUrl(video.video_url));
+            {isLoading ? (
+              <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+                Loading videos from Supabase...
+              </div>
+            ) : db.videos.length === 0 ? (
+              <div className="p-12 text-center text-sm text-slate-500">
+                No videos in your library yet. Upload your first MP4, WebM, or MOV video on the left to get started.
+              </div>
+            ) : (
+              db.videos.map((video) => {
+                const usage = getVideoUsageCount(db, video.id);
+                const localActive = hasSessionBlobVideo(video.id);
+                const isRealPlayable =
+                  localActive ||
+                  (Boolean(video.video_url) && !isDemoPlaceholderUrl(video.video_url));
 
-              return (
-                <article
-                  key={video.id}
-                  className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center"
-                >
-                  <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-900 sm:w-44 sm:shrink-0">
-                    {video.thumbnail_url ? (
-                      <img
-                        src={video.thumbnail_url}
-                        alt={video.title}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : isRealPlayable ? (
-                      <video
-                        src={video.video_url}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 px-3 text-center text-xs text-white/90">
-                        ImageKit Video
-                      </div>
-                    )}
-                  </div>
+                return (
+                  <article
+                    key={video.id}
+                    className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-900 sm:w-44 sm:shrink-0">
+                      {video.thumbnail_url ? (
+                        <img
+                          src={video.thumbnail_url}
+                          alt={video.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : isRealPlayable ? (
+                        <video
+                          src={video.video_url}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 px-3 text-center text-xs text-white/90">
+                          ImageKit Video
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <h2 className="truncate text-base font-semibold text-slate-950">
-                      {video.title}
-                    </h2>
-                    <p className="truncate font-mono text-xs text-slate-500">
-                      {video.imagekit_path}
-                    </p>
-                    <p className="text-xs tabular-nums text-slate-600">
-                      {[
-                        video.language,
-                        video.level,
-                        formatTimestamp(video.duration_seconds),
-                        `Used in ${usage} activit${usage === 1 ? 'y' : 'ies'}`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <h2 className="truncate text-base font-semibold text-slate-950">
+                        {video.title}
+                      </h2>
+                      <p className="truncate font-mono text-xs text-slate-500">
+                        {video.imagekit_path}
+                      </p>
+                      <p className="text-xs tabular-nums text-slate-600">
+                        {[
+                          video.language,
+                          video.level,
+                          formatTimestamp(video.duration_seconds),
+                          `Used in ${usage} activit${usage === 1 ? 'y' : 'ies'}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
 
-                  <div className="flex items-center gap-2 sm:shrink-0">
-                    <Link
-                      href={`/admin/activities/new?videoId=${video.id}`}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-50 whitespace-nowrap shrink-0"
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Use in activity
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(video.id, video.video_url)}
-                      className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
-                      aria-label={`Delete ${video.title}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+                    <div className="flex items-center gap-2 sm:shrink-0">
+                      <Link
+                        href={`/admin/activities/new?videoId=${video.id}`}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-50 whitespace-nowrap shrink-0"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Use in activity
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(video.id, video.video_url)}
+                        className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
+                        aria-label={`Delete ${video.title}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
+            )}
           </div>
         </section>
       </div>
