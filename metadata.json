@@ -1,0 +1,5 @@
+{
+  "name": "LinguaFrame",
+  "description": "An interactive video player for language learning featuring teacher-selected videos, synchronized dual-language transcripts, clickable vocabulary cards, and timestamped comprehension activities.",
+  "requestFramePermissions": []
+}
