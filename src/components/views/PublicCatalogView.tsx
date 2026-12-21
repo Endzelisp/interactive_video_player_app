@@ -58,10 +58,10 @@ export function PublicCatalogView() {
       >
         <div className="flex flex-col">
           <h1 className="mb-6 max-w-4xl font-sans text-[clamp(1.85rem,2.8vw,2.9rem)] font-bold leading-[1.12] tracking-[-0.03em] text-white">
-            Turn &quot;Я бы хотел говорить по-английски&quot; into your next great conversation. Connect face-to-face with a dedicated tutor who gets your goals.
+            Turn &quot;Я бы хотел говорить по-английски&quot; into your next great conversation.
           </h1>
           <p className="max-w-[38rem] self-end text-right text-[1.05rem] leading-[1.6] text-[#F4F4F6]/65">
-            Open any published activity to practice listening comprehension with questions built right into the video
+            Connect face-to-face with a dedicated tutor who gets your goals.
           </p>
           {featured && (
             <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -131,7 +131,7 @@ export function PublicCatalogView() {
               Available activities
             </h2>
             <p className="mt-1.5 text-[0.9rem] text-[#F4F4F6]/50">
-              Every public link opens directly in the interactive player with no student login required.
+              Open any published activity to practice listening comprehension with questions built right into the video
             </p>
           </div>
 
