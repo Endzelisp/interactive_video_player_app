@@ -37,7 +37,10 @@ export function LoginView() {
             </label>
             <input
               id="login-email"
+              name="email"
               type="email"
+              autoComplete="username"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="teacher@school.edu"
@@ -51,7 +54,10 @@ export function LoginView() {
             </label>
             <input
               id="login-password"
+              name="password"
               type="password"
+              autoComplete="current-password"
+              required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"

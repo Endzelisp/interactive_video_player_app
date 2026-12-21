@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import type { CheckpointWithQuestions } from '../../types/database';
 import { formatTimestamp } from '../../utils/media';
@@ -18,10 +18,23 @@ export function CheckpointOverlay({
   onCloseWithoutComplete,
 }: CheckpointOverlayProps) {
   const [questionIndex, setQuestionIndex] = useState(0);
+  const dialogPanelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setQuestionIndex(0);
+    dialogPanelRef.current?.focus();
   }, [checkpoint.id]);
+
+  useEffect(() => {
+    if (!onCloseWithoutComplete) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCloseWithoutComplete();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCloseWithoutComplete]);
 
   const total = checkpoint.questions.length;
   const activeQuestion = checkpoint.questions[questionIndex];
@@ -42,7 +55,11 @@ export function CheckpointOverlay({
       aria-modal="true"
       aria-label={`Interactive checkpoint at ${formatTimestamp(checkpoint.timestamp_seconds)}`}
     >
-      <div className="max-h-full w-full max-w-xl overflow-y-auto rounded-xl border border-white/20 bg-white/95 p-5 shadow-2xl sm:p-6">
+      <div
+        ref={dialogPanelRef}
+        tabIndex={-1}
+        className="max-h-full w-full max-w-xl overflow-y-auto rounded-xl border border-white/20 bg-white/95 p-5 shadow-2xl focus:outline-none sm:p-6"
+      >
         <div className="mb-4 flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <span className="font-mono font-medium tabular-nums text-teal-800">

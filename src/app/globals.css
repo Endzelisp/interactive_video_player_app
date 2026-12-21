@@ -11,6 +11,8 @@
     font-family: var(--font-sans);
     background-color: #f7f8fa;
     color: #111827;
+    color-scheme: light;
+    scrollbar-gutter: stable;
   }
 
   h1,
@@ -18,6 +20,14 @@
   .font-display {
     font-family: var(--font-display);
     text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :is(input, select, textarea):user-invalid {
+    border-color: #b91c1c;
   }
 }
 

@@ -93,6 +93,8 @@ export function PublicCatalogView() {
                 <img
                   src={featured.video.thumbnail_url}
                   alt={featured.activity.title}
+                  fetchPriority="high"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                 />
@@ -192,6 +194,8 @@ export function PublicCatalogView() {
                     <img
                       src={video.thumbnail_url}
                       alt={activity.title}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />

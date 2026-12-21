@@ -184,7 +184,7 @@ export function upsertActivity(
   const keptCheckpoints = db.checkpoints.filter((c) => c.activity_id !== activityId);
   const keptQuestions = db.questions.filter((q) => !oldCheckpointIds.has(q.checkpoint_id));
 
-  const sortedInput = [...payload.checkpoints].sort(
+  const sortedInput = payload.checkpoints.toSorted(
     (a, b) => a.timestamp_seconds - b.timestamp_seconds,
   );
 

@@ -206,8 +206,8 @@ export function ActivityBuilderView({
 
   const previewCheckpoints: CheckpointWithQuestions[] = useMemo(
     () =>
-      [...checkpoints]
-        .sort((a, b) => a.timestamp_seconds - b.timestamp_seconds)
+      checkpoints
+        .toSorted((a, b) => a.timestamp_seconds - b.timestamp_seconds)
         .map((cp, idx) => ({
           id: cp.id,
           activity_id: activityId || 'draft',

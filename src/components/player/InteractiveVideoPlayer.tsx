@@ -66,7 +66,7 @@ export function InteractiveVideoPlayer({
 
   const sortedCheckpoints = useMemo(
     () =>
-      [...checkpoints].sort(
+      checkpoints.toSorted(
         (a, b) => a.timestamp_seconds - b.timestamp_seconds || a.order_index - b.order_index,
       ),
     [checkpoints],
