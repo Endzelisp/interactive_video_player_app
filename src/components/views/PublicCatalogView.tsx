@@ -50,44 +50,37 @@ export function PublicCatalogView() {
   const featured = publishedBundles[0];
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-12 sm:py-16">
-      {/* 2-column editorial hero */}
-      <section className="grid grid-cols-1 items-stretch gap-10 border-b border-slate-200 pb-14 lg:grid-cols-12">
-        <div className="flex flex-col justify-center gap-6 lg:col-span-6">
-          <p className="text-xs font-medium text-teal-800">
-            Interactive video for English classes
-          </p>
-          <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-5xl">
-            Real listening, exact pauses, and guided practice.
+    <main className="mx-auto w-full max-w-[1400px] px-6 py-12 lg:px-16 lg:py-14">
+      <section
+        className={`grid grid-cols-1 items-center gap-10 border-b border-white/[0.08] pb-14 lg:gap-16 ${
+          featured ? 'lg:grid-cols-[1.2fr_1fr]' : ''
+        }`}
+      >
+        <div className="flex flex-col">
+          <h1 className="mb-6 max-w-4xl font-sans text-[clamp(1.85rem,2.8vw,2.9rem)] font-bold leading-[1.12] tracking-[-0.03em] text-white">
+            Turn &quot;Я бы хотел говорить по-английски&quot; into your next great conversation. Connect face-to-face with a dedicated tutor who gets your goals.
           </h1>
-          <p className="max-w-xl text-base leading-relaxed text-slate-600">
-            Open any published activity to practice listening comprehension with questions built right into the video, or manage your reusable library from the teacher panel.
+          <p className="max-w-[38rem] self-end text-right text-[1.05rem] leading-[1.6] text-[#F4F4F6]/65">
+            Open any published activity to practice listening comprehension with questions built right into the video
           </p>
-          <div className="flex flex-wrap items-center gap-4 pt-1">
-            {featured && (
+          {featured && (
+            <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
                 href={`/activity/${featured.activity.slug}`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] bg-[#FF5C35] px-6 py-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-all hover:-translate-y-px hover:bg-[#ff7552] whitespace-nowrap shrink-0"
               >
-                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 Try featured activity
               </Link>
-            )}
-            <Link
-              href="/admin"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
-            >
-              Open teacher panel
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
+            </div>
+          )}
         </div>
 
-        <div className="lg:col-span-6">
-          {featured ? (
+        {featured && (
+          <div>
             <Link
               href={`/activity/${featured.activity.slug}`}
-              className="group relative block h-full min-h-[280px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              className="group relative block min-h-[280px] w-full overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#1E1E22] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
             >
               {featured.video.thumbnail_url ? (
                 <img
@@ -96,17 +89,23 @@ export function PublicCatalogView() {
                   fetchPriority="high"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  className="h-full min-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                 />
               ) : (
-                <div className="h-full w-full bg-gradient-to-br from-slate-800 to-teal-950" />
+                <video
+                  src={featured.video.video_url}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="h-full min-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                />
               )}
               <div
-                className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent"
+                className="absolute inset-0 bg-gradient-to-t from-[#141416]/95 via-[#141416]/40 to-transparent"
                 aria-hidden="true"
               />
-              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-6 text-white">
-                <p className="text-xs text-white/80">
+              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-6 text-white">
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FF5C35]">
                   {[
                     featured.activity.language || featured.video.language,
                     featured.activity.level || featured.video.level,
@@ -116,34 +115,29 @@ export function PublicCatalogView() {
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
-                <h2 className="font-display text-2xl font-semibold leading-snug">
+                <h2 className="font-display text-2xl font-semibold leading-snug tracking-[-0.02em]">
                   {featured.activity.title}
                 </h2>
               </div>
             </Link>
-          ) : (
-            <div className="flex h-full min-h-[280px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-              No published activities yet. Create one from the teacher panel.
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
-      {/* Public catalog */}
-      <section className="pt-12">
+      <section className="pt-14">
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="font-display text-2xl font-semibold text-slate-950 sm:text-3xl">
+            <h2 className="font-display text-[1.75rem] font-semibold tracking-[-0.02em] text-white">
               Available activities
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1.5 text-[0.9rem] text-[#F4F4F6]/50">
               Every public link opens directly in the interactive player with no student login required.
             </p>
           </div>
 
           {levels.length > 2 && (
             <div
-              className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1"
+              className="flex flex-wrap items-center gap-1 rounded-[6px] border border-white/[0.08] bg-[#1E1E22] p-1"
               role="tablist"
               aria-label="Filter by CEFR level"
             >
@@ -154,10 +148,10 @@ export function PublicCatalogView() {
                   role="tab"
                   aria-selected={selectedLevel === lvl}
                   onClick={() => setSelectedLevel(lvl)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`rounded-[4px] px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] transition-colors whitespace-nowrap shrink-0 ${
                     selectedLevel === lvl
-                      ? 'bg-white text-slate-950 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-950'
+                      ? 'bg-[#FF5C35] font-bold text-[#141416]'
+                      : 'text-[#F4F4F6]/60 hover:text-white'
                   }`}
                 >
                   {lvl}
@@ -168,27 +162,25 @@ export function PublicCatalogView() {
         </div>
 
         {isLoading ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-            <p className="text-sm text-slate-500">Loading activities...</p>
+          <div className="rounded-[12px] border border-white/[0.08] bg-[#1E1E22] p-16 text-center font-mono text-[0.85rem] tracking-[0.05em] text-[#F4F4F6]/40">
+            Loading activities...
           </div>
         ) : visibleBundles.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-            <p className="text-sm text-slate-600">
-              {publishedBundles.length === 0
-                ? 'No published activities yet. Upload a video and create your first lesson from the teacher panel.'
-                : 'No published activities match this level.'}
-            </p>
+          <div className="rounded-[12px] border border-white/[0.08] bg-[#1E1E22] p-16 text-center font-mono text-[0.85rem] tracking-[0.05em] text-[#F4F4F6]/40">
+            {publishedBundles.length === 0
+              ? 'No published activities yet. Upload a video and create your first lesson from the teacher panel.'
+              : 'No published activities match this level.'}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {visibleBundles.map(({ activity, video, checkpointCount, questionCount }) => (
               <article
                 key={activity.id}
-                className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-slate-300"
+                className="group flex flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#1E1E22] transition-colors hover:border-[#FF5C35]/50"
               >
                 <Link
                   href={`/activity/${activity.slug}`}
-                  className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                  className="relative aspect-[4/3] w-full overflow-hidden bg-[#141416] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
                 >
                   {video.thumbnail_url ? (
                     <img
@@ -200,41 +192,47 @@ export function PublicCatalogView() {
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 p-4 text-center text-sm font-medium text-white">
-                      {video.title}
-                    </div>
+                    <video
+                      src={video.video_url}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
                   )}
                 </Link>
 
                 <div className="flex flex-1 flex-col gap-3 p-5">
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[#F4F4F6]/50">
                     <span>{activity.language || video.language || 'English'}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{activity.level || video.level || 'All levels'}</span>
+                    <span className="text-[#FF5C35]">
+                      {activity.level || video.level || 'All levels'}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {formatTimestamp(video.duration_seconds)}
                     </span>
                   </div>
 
-                  <h3 className="text-lg font-semibold leading-snug text-slate-950">
+                  <h3 className="font-display text-lg font-semibold leading-snug tracking-[-0.02em] text-white">
                     {activity.title}
                   </h3>
 
                   {activity.description && (
-                    <p className="line-clamp-2 text-sm leading-relaxed text-slate-600">
+                    <p className="line-clamp-2 text-sm leading-relaxed text-[#F4F4F6]/60">
                       {activity.description}
                     </p>
                   )}
 
-                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                    <span className="text-xs tabular-nums text-slate-500">
+                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                    <span className="font-mono text-[11px] tabular-nums text-[#F4F4F6]/45">
                       {checkpointCount} pause{checkpointCount === 1 ? '' : 's'} · {questionCount}{' '}
-                      question{questionCount === 1 ? '' : 's'}
+                      q.
                     </span>
                     <Link
                       href={`/activity/${activity.slug}`}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-teal-800 transition-colors hover:text-teal-950 whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#FF5C35] transition-colors hover:text-[#ff7552] whitespace-nowrap shrink-0"
                     >
                       Practice
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

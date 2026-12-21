@@ -25,7 +25,7 @@ export function MultipleChoiceQuestion({
 
   return (
     <div className="flex flex-col gap-2.5" role="group">
-      <p className="text-xs text-slate-500">
+      <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#F4F4F6]/45">
         Select all correct options.
       </p>
       {options.map((option) => {
@@ -36,15 +36,15 @@ export function MultipleChoiceQuestion({
         const isWrongPick = revealed && isSelected && !isExpected;
 
         let containerClass =
-          'border-slate-200 bg-white text-slate-900 hover:border-teal-600 hover:bg-teal-50/40';
+          'border-white/[0.1] bg-[#141416] text-[#F4F4F6] hover:border-[#FF5C35]/60 hover:bg-[#FF5C35]/10';
         if (isCorrectPick) {
-          containerClass = 'border-emerald-600 bg-emerald-50 text-emerald-950';
+          containerClass = 'border-emerald-500/60 bg-emerald-500/15 text-emerald-100';
         } else if (isWrongPick) {
-          containerClass = 'border-red-600 bg-red-50 text-red-950';
+          containerClass = 'border-red-500/60 bg-red-500/15 text-red-100';
         } else if (isMissedPick) {
-          containerClass = 'border-amber-500 bg-amber-50 text-amber-950';
+          containerClass = 'border-amber-400/60 bg-amber-400/15 text-amber-100';
         } else if (isSelected) {
-          containerClass = 'border-teal-700 bg-teal-50 text-teal-950';
+          containerClass = 'border-[#FF5C35] bg-[#FF5C35]/15 text-white';
         }
 
         return (
@@ -55,18 +55,18 @@ export function MultipleChoiceQuestion({
             aria-checked={isSelected}
             disabled={disabled}
             onClick={() => onToggle(option.id)}
-            className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-default ${containerClass}`}
+            className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-[6px] border px-4 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35] disabled:cursor-default ${containerClass}`}
           >
             <span className="flex items-center gap-3 min-w-0">
               <span
-                className={`flex h-5 w-5 items-center justify-center rounded border transition-colors shrink-0 ${
+                className={`flex h-5 w-5 items-center justify-center rounded-[4px] border transition-colors shrink-0 ${
                   isCorrectPick
-                    ? 'border-emerald-700 bg-emerald-700 text-white'
+                    ? 'border-emerald-400 bg-emerald-500 text-[#141416]'
                     : isWrongPick
-                      ? 'border-red-700 bg-red-700 text-white'
+                      ? 'border-red-400 bg-red-500 text-[#141416]'
                       : isSelected
-                        ? 'border-teal-700 bg-teal-700 text-white'
-                        : 'border-slate-300 bg-white text-transparent'
+                        ? 'border-[#FF5C35] bg-[#FF5C35] text-[#141416]'
+                        : 'border-white/25 bg-transparent text-transparent'
                 }`}
                 aria-hidden="true"
               >
@@ -76,17 +76,17 @@ export function MultipleChoiceQuestion({
             </span>
 
             {isCorrectPick && (
-              <span className="text-xs font-medium text-emerald-700 whitespace-nowrap shrink-0">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-emerald-300 whitespace-nowrap shrink-0">
                 Correct
               </span>
             )}
             {isMissedPick && (
-              <span className="text-xs font-medium text-amber-800 whitespace-nowrap shrink-0">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-amber-300 whitespace-nowrap shrink-0">
                 Also correct
               </span>
             )}
             {isWrongPick && (
-              <span className="text-xs font-medium text-red-700 whitespace-nowrap shrink-0">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-red-300 whitespace-nowrap shrink-0">
                 Not correct
               </span>
             )}

@@ -270,9 +270,9 @@ export function InteractiveVideoPlayer({
   const stepSeconds = mode === 'builder' ? 1 : 5;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="flex flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#1E1E22]">
       {/* Área visual 16:9 */}
-      <div className="relative aspect-video w-full overflow-hidden bg-slate-950">
+      <div className="relative aspect-video w-full overflow-hidden bg-black">
         {useHtml5Video ? (
           <video
             ref={videoElRef}
@@ -350,7 +350,7 @@ export function InteractiveVideoPlayer({
       </div>
 
       {/* Barra de controles y línea de tiempo con marcadores */}
-      <div className="flex flex-col gap-3 border-t border-slate-200 bg-white px-4 py-3.5">
+      <div className="flex flex-col gap-3 border-t border-white/[0.08] bg-[#1E1E22] px-4 py-3.5">
         <div
           ref={progressBarRef}
           role="slider"
@@ -364,18 +364,18 @@ export function InteractiveVideoPlayer({
             if (e.key === 'ArrowRight') seekTo(currentTime + 2, null);
             if (e.key === 'ArrowLeft') seekTo(currentTime - 2, null);
           }}
-          className="relative flex h-6 cursor-pointer items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="relative flex h-6 cursor-pointer items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
         >
-          <div className="h-1.5 w-full rounded-full bg-slate-200">
+          <div className="h-1.5 w-full rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-teal-700 transition-[width] duration-75"
+              className="h-full rounded-full bg-[#FF5C35] transition-[width] duration-75"
               style={{ width: `${progressPct}%` }}
             />
           </div>
 
           {/* Cabezal */}
           <span
-            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-teal-700 shadow"
+            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#141416] bg-[#FF5C35] shadow"
             style={{ left: `${progressPct}%` }}
             aria-hidden="true"
           />
@@ -396,8 +396,8 @@ export function InteractiveVideoPlayer({
                 }}
                 className={`absolute top-1/2 z-10 flex h-5 w-3 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-sm border transition-transform hover:scale-110 ${
                   done
-                    ? 'border-emerald-700 bg-emerald-600'
-                    : 'border-amber-700 bg-amber-500'
+                    ? 'border-emerald-400 bg-emerald-500'
+                    : 'border-amber-300 bg-amber-400'
                 }`}
                 style={{ left: `${leftPct}%` }}
               >
@@ -413,20 +413,20 @@ export function InteractiveVideoPlayer({
               type="button"
               onClick={() => (isPlaying ? pauseAll() : playAll())}
               disabled={Boolean(activeCheckpoint)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:bg-slate-300 disabled:text-slate-600"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] bg-[#FF5C35] text-[#141416] transition-colors hover:bg-[#ff7552] disabled:bg-white/10 disabled:text-[#F4F4F6]/35"
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
                 <Pause className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Play className="ml-0.5 h-4 w-4" aria-hidden="true" />
+                <Play className="ml-0.5 h-4 w-4 fill-current" aria-hidden="true" />
               )}
             </button>
 
             <button
               type="button"
               onClick={() => seekTo(currentTime - stepSeconds, null)}
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="inline-flex h-9 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-[11px] font-medium text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
               aria-label={`Rewind ${stepSeconds} seconds`}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -436,15 +436,15 @@ export function InteractiveVideoPlayer({
             <button
               type="button"
               onClick={() => seekTo(currentTime + stepSeconds, null)}
-              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="inline-flex h-9 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-[11px] font-medium text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
               aria-label={`Forward ${stepSeconds} seconds`}
             >
               <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
               +{stepSeconds}s
             </button>
 
-            <span className="ml-2 font-mono text-xs font-medium tabular-nums text-slate-700 whitespace-nowrap">
-              {formatTimestamp(currentTime)} <span className="text-slate-400">/</span>{' '}
+            <span className="ml-2 font-mono text-xs font-medium tabular-nums text-[#F4F4F6]/80 whitespace-nowrap">
+              {formatTimestamp(currentTime)} <span className="text-[#F4F4F6]/35">/</span>{' '}
               {formatTimestamp(duration)}
             </span>
           </div>
@@ -454,7 +454,7 @@ export function InteractiveVideoPlayer({
               <button
                 type="button"
                 onClick={() => setIsMuted((m) => !m)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white"
                 aria-label={isMuted ? 'Unmute' : 'Mute'}
               >
                 {isMuted ? (
@@ -468,7 +468,7 @@ export function InteractiveVideoPlayer({
             <button
               type="button"
               onClick={() => setSpeedIndex((i) => (i + 1) % SPEED_OPTIONS.length)}
-              className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs font-medium tabular-nums text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="inline-flex h-9 items-center rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-xs font-medium tabular-nums text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
               aria-label="Change playback speed"
             >
               {playbackRate}×
@@ -478,7 +478,7 @@ export function InteractiveVideoPlayer({
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="inline-flex h-9 items-center rounded-[4px] border border-white/[0.08] bg-[#141416] px-3 font-mono text-[11px] uppercase tracking-[0.06em] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
               >
                 Reset
               </button>

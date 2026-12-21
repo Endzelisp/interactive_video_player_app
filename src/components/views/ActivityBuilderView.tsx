@@ -472,8 +472,8 @@ export function ActivityBuilderView({
 
   if (activityId && isLoading && !existingBundle) {
     return (
-      <main className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-6 py-24 text-sm text-slate-600">
-        <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+      <main className="mx-auto flex max-w-3xl items-center justify-center gap-2 px-6 py-24 font-mono text-xs tracking-[0.05em] text-[#F4F4F6]/50">
+        <Loader2 className="h-4 w-4 animate-spin text-[#FF5C35]" aria-hidden="true" />
         Loading activity from Supabase...
       </main>
     );
@@ -482,15 +482,18 @@ export function ActivityBuilderView({
   if (activityId && !existingBundle) {
     return (
       <main className="mx-auto max-w-3xl px-6 py-20 text-center">
-        <h1 className="font-display text-3xl font-semibold text-slate-950">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.15em] text-[#FF5C35]">
+          [ Not Found ]
+        </p>
+        <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.03em] text-white">
           Activity not found
         </h1>
         {dbError && (
-          <p className="mt-3 text-sm text-red-700">{dbError}</p>
+          <p className="mt-3 text-sm text-red-400">{dbError}</p>
         )}
         <Link
           href="/admin"
-          className="mt-6 inline-flex min-h-[40px] items-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white"
+          className="mt-6 inline-flex min-h-[40px] items-center rounded-[4px] bg-[#FF5C35] px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-colors hover:bg-[#ff7552]"
         >
           Back to teacher panel
         </Link>
@@ -499,17 +502,17 @@ export function ActivityBuilderView({
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-6 py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div className="flex flex-col gap-1">
+    <main className="mx-auto w-full max-w-7xl px-6 py-8 sm:px-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div className="flex flex-col gap-1.5">
           <Link
             href="/admin"
-            className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-950"
+            className="inline-flex w-fit items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/55 transition-colors hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Teacher Panel
           </Link>
-          <h1 className="font-display text-2xl font-semibold text-slate-950 sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
             {existingBundle ? 'Edit activity' : 'New interactive activity'}
           </h1>
         </div>
@@ -518,7 +521,7 @@ export function ActivityBuilderView({
           {savedSlug && (
             <Link
               href={`/activity/${savedSlug}`}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] border border-white/[0.12] bg-[#1E1E22] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6] transition-colors hover:border-white/25 hover:bg-white/[0.05] whitespace-nowrap shrink-0"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               Open student view
@@ -528,7 +531,7 @@ export function ActivityBuilderView({
             type="button"
             onClick={() => void handleSave()}
             disabled={isSaving}
-            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[4px] bg-[#FF5C35] px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-colors hover:bg-[#ff7552] disabled:cursor-not-allowed disabled:opacity-70 whitespace-nowrap shrink-0"
           >
             {isSaving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {isSaving ? 'Saving...' : 'Save activity'}
@@ -538,24 +541,24 @@ export function ActivityBuilderView({
 
       {(error || dbError) && (
         <div
-          className="mb-6 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          className="mb-6 flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200"
           role="alert"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
           <span>{error || dbError}</span>
         </div>
       )}
 
       {savedSlug && (
         <div
-          className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950"
+          className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"
           role="status"
         >
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
             <span>
               Activity saved. Public link:{' '}
-              <span className="font-mono text-xs font-medium">
+              <span className="font-mono text-xs font-medium text-white">
                 /activity/{savedSlug}
               </span>
             </span>
@@ -564,7 +567,7 @@ export function ActivityBuilderView({
             <button
               type="button"
               onClick={handleCopySavedLink}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] border border-emerald-500/40 bg-[#141416] px-3 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-emerald-300 transition-colors hover:bg-emerald-500/15 whitespace-nowrap shrink-0"
             >
               {copiedLink ? (
                 <>
@@ -584,11 +587,11 @@ export function ActivityBuilderView({
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         <section className="flex flex-col gap-5 lg:col-span-7">
-          <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#1E1E22] p-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-1 flex-col gap-1.5">
               <label
                 htmlFor="video-select"
-                className="text-xs font-semibold text-slate-700"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70"
               >
                 Source video from library (ImageKit)
               </label>
@@ -603,10 +606,10 @@ export function ActivityBuilderView({
                     if (!level) setLevel(chosen.level || '');
                   }
                 }}
-                className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                className="min-h-[42px] rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 text-sm text-[#F4F4F6] focus:border-[#FF5C35] focus:outline-none focus:ring-2 focus:ring-[#FF5C35]/20"
               >
                 {db.videos.map((v) => (
-                  <option key={v.id} value={v.id}>
+                  <option key={v.id} value={v.id} className="bg-[#1E1E22] text-[#F4F4F6]">
                     {v.title} ({formatTimestamp(v.duration_seconds)})
                   </option>
                 ))}
@@ -614,7 +617,7 @@ export function ActivityBuilderView({
             </div>
             <Link
               href="/admin/videos"
-              className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[42px] items-center justify-center rounded-[4px] border border-white/[0.12] bg-[#141416] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#F4F4F6] transition-colors hover:border-white/25 hover:bg-white/[0.05] whitespace-nowrap shrink-0"
             >
               Upload new video
             </Link>
@@ -631,29 +634,29 @@ export function ActivityBuilderView({
                 externalSeekRequest={seekRequest}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-                <p className="text-xs text-slate-600">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#1E1E22] px-4 py-3">
+                <p className="text-xs text-[#F4F4F6]/60">
                   Pause the video on the exact second and add an interactive checkpoint.
                 </p>
                 <button
                   type="button"
                   onClick={handleAddCheckpointAtCurrent}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] bg-[#FF5C35] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#141416] transition-colors hover:bg-[#ff7552] whitespace-nowrap shrink-0"
                 >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Add pause at{' '}
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {formatTimestamp(currentPlayhead)}
                   </span>
                 </button>
               </div>
             </>
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
+            <div className="rounded-xl border border-dashed border-white/[0.15] bg-[#1E1E22] p-10 text-center font-mono text-xs leading-relaxed text-[#F4F4F6]/50">
               No videos in your library yet. Visit{' '}
               <Link
                 href="/admin/videos"
-                className="font-semibold text-teal-800 underline"
+                className="font-bold text-[#FF5C35] underline underline-offset-4"
               >
                 /admin/videos
               </Link>{' '}
@@ -661,29 +664,29 @@ export function ActivityBuilderView({
             </div>
           )}
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-semibold text-slate-950">
+          <div className="rounded-xl border border-white/[0.08] bg-[#1E1E22] p-5">
+            <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-white/[0.08] pb-3">
+              <h2 className="font-display text-sm font-semibold text-white">
                 Saved pauses
               </h2>
-              <span className="font-mono text-xs tabular-nums text-slate-500">
+              <span className="font-mono text-xs tabular-nums text-[#FF5C35]">
                 {checkpoints.length}
               </span>
             </div>
 
             {checkpoints.length === 0 ? (
-              <p className="py-4 text-sm text-slate-500">
+              <p className="py-4 font-mono text-xs text-[#F4F4F6]/45">
                 No pauses yet. Play the video and click &ldquo;Add pause&rdquo; at the exact second you want.
               </p>
             ) : (
-              <ul className="flex flex-col divide-y divide-slate-100">
+              <ul className="flex flex-col divide-y divide-white/[0.06]">
                 {checkpoints.map((cp, idx) => {
                   const isSelected = cp.id === selectedCheckpointId;
                   return (
                     <li
                       key={cp.id}
                       className={`flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors ${
-                        isSelected ? 'bg-teal-50/70' : 'hover:bg-slate-50'
+                        isSelected ? 'bg-[#FF5C35]/10' : 'hover:bg-white/[0.03]'
                       }`}
                     >
                       <button
@@ -694,13 +697,13 @@ export function ActivityBuilderView({
                         }}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
-                        <span className="font-mono text-xs font-semibold tabular-nums text-teal-800 shrink-0">
+                        <span className="font-mono text-xs font-bold tabular-nums text-[#FF5C35] shrink-0">
                           {formatTimestamp(cp.timestamp_seconds)}
                         </span>
-                        <span className="truncate text-sm font-medium text-slate-900">
+                        <span className="truncate text-sm font-medium text-white">
                           {cp.questions[0]?.prompt.trim() || `Pause ${idx + 1} (no prompt yet)`}
                         </span>
-                        <span className="hidden text-xs text-slate-500 sm:inline whitespace-nowrap shrink-0">
+                        <span className="hidden font-mono text-[11px] text-[#F4F4F6]/45 sm:inline whitespace-nowrap shrink-0">
                           {cp.questions.length} q.
                         </span>
                       </button>
@@ -713,7 +716,7 @@ export function ActivityBuilderView({
                           value={Math.round(cp.timestamp_seconds)}
                           onChange={(e) => handleTimestampChange(cp.id, e.target.value)}
                           aria-label={`Timestamp in seconds for pause ${idx + 1}`}
-                          className="h-8 w-16 rounded-md border border-slate-300 bg-white px-2 font-mono text-xs tabular-nums text-slate-900"
+                          className="h-8 w-16 rounded-[4px] border border-white/[0.12] bg-[#141416] px-2 font-mono text-xs tabular-nums text-[#F4F4F6] focus:border-[#FF5C35] focus:outline-none"
                         />
                         <button
                           type="button"
@@ -725,7 +728,7 @@ export function ActivityBuilderView({
                               openOverlay: true,
                             });
                           }}
-                          className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                          className="inline-flex h-8 items-center gap-1 rounded-[4px] border border-white/[0.1] bg-[#141416] px-2.5 text-xs font-medium text-[#F4F4F6]/80 transition-colors hover:border-white/25 hover:text-white whitespace-nowrap"
                           title="Preview blurred overlay"
                         >
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -734,7 +737,7 @@ export function ActivityBuilderView({
                         <button
                           type="button"
                           onClick={() => handleDeleteCheckpoint(cp.id)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:text-red-700"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-white/[0.1] bg-[#141416] text-[#F4F4F6]/50 transition-colors hover:border-red-500/40 hover:text-red-400"
                           aria-label={`Delete pause ${idx + 1}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -749,13 +752,13 @@ export function ActivityBuilderView({
         </section>
 
         <aside className="flex flex-col gap-6 lg:col-span-5">
-          <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="border-b border-slate-100 pb-2.5 text-sm font-semibold text-slate-950">
+          <section className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#1E1E22] p-5">
+            <h2 className="border-b border-white/[0.08] pb-2.5 font-display text-sm font-semibold text-white">
               Activity details
             </h2>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="act-title" className="text-xs font-semibold text-slate-700">
+              <label htmlFor="act-title" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                 Title
               </label>
               <input
@@ -764,16 +767,16 @@ export function ActivityBuilderView({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Making Polite Requests at a Café"
-                className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                className="min-h-[42px] rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 text-sm text-[#F4F4F6] placeholder:text-[#F4F4F6]/30 focus:border-[#FF5C35] focus:outline-none focus:ring-2 focus:ring-[#FF5C35]/20"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="act-slug" className="text-xs font-semibold text-slate-700">
+              <label htmlFor="act-slug" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                 Public route (slug)
               </label>
-              <div className="flex items-center overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20">
-                <span className="border-r border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-xs text-slate-500">
+              <div className="flex items-center overflow-hidden rounded-[4px] border border-white/[0.12] bg-[#141416] focus-within:border-[#FF5C35] focus-within:ring-2 focus-within:ring-[#FF5C35]/20">
+                <span className="border-r border-white/[0.08] bg-white/[0.03] px-2.5 py-2.5 font-mono text-xs text-[#F4F4F6]/45">
                   /activity/
                 </span>
                 <input
@@ -784,14 +787,14 @@ export function ActivityBuilderView({
                     setSlugTouched(true);
                     setSlug(slugify(e.target.value));
                   }}
-                  className="min-h-[40px] flex-1 bg-transparent px-2.5 font-mono text-xs text-slate-900 focus:outline-none"
+                  className="min-h-[40px] flex-1 bg-transparent px-2.5 font-mono text-xs text-[#F4F4F6] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="act-lang" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="act-lang" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                   Subject
                 </label>
                 <input
@@ -799,11 +802,11 @@ export function ActivityBuilderView({
                   type="text"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                  className="min-h-[40px] rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 text-sm text-[#F4F4F6] focus:border-[#FF5C35] focus:outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="act-level" className="text-xs font-semibold text-slate-700">
+                <label htmlFor="act-level" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                   Level
                 </label>
                 <input
@@ -811,13 +814,13 @@ export function ActivityBuilderView({
                   type="text"
                   value={level}
                   onChange={(e) => setLevel(e.target.value)}
-                  className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                  className="min-h-[40px] rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 text-sm text-[#F4F4F6] focus:border-[#FF5C35] focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="act-desc" className="text-xs font-semibold text-slate-700">
+              <label htmlFor="act-desc" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                 Short summary or instructions
               </label>
               <textarea
@@ -826,24 +829,24 @@ export function ActivityBuilderView({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="What students will practice during the video."
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                className="rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 py-2 text-sm text-[#F4F4F6] placeholder:text-[#F4F4F6]/30 focus:border-[#FF5C35] focus:outline-none"
               />
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#F4F4F6]/80">
               <input
                 type="checkbox"
                 checked={isPublished}
                 onChange={(e) => setIsPublished(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 accent-teal-700"
+                className="h-4 w-4 rounded border-white/20 bg-[#141416] accent-[#FF5C35]"
               />
               Publish in the public catalog and allow direct link access
             </label>
           </section>
 
-          <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-              <h2 className="text-sm font-semibold text-slate-950">
+          <section className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#1E1E22] p-5">
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+              <h2 className="font-display text-sm font-semibold text-white">
                 {selectedCheckpoint
                   ? `Question · Pause ${formatTimestamp(selectedCheckpoint.timestamp_seconds)}`
                   : 'Question editor'}
@@ -852,7 +855,7 @@ export function ActivityBuilderView({
                 <button
                   type="button"
                   onClick={handleAddQuestionToCheckpoint}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#FF5C35] hover:text-[#ff7552] whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Add question
@@ -861,23 +864,23 @@ export function ActivityBuilderView({
             </div>
 
             {!selectedCheckpoint || !activeQuestion ? (
-              <p className="py-4 text-sm text-slate-500">
+              <p className="py-4 font-mono text-xs text-[#F4F4F6]/45">
                 Select a pause from the list or add a new one from the player.
               </p>
             ) : (
               <div className="flex flex-col gap-4">
                 {selectedCheckpoint.questions.length > 1 && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
+                    <div className="flex flex-wrap gap-1 rounded-[4px] border border-white/[0.08] bg-[#141416] p-1">
                       {selectedCheckpoint.questions.map((q, idx) => (
                         <button
                           key={q.id}
                           type="button"
                           onClick={() => setSelectedQuestionIdx(idx)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+                          className={`rounded-[3px] px-2.5 py-1 font-mono text-[11px] font-bold transition-colors ${
                             idx === selectedQuestionIdx
-                              ? 'bg-white text-slate-950 shadow-sm'
-                              : 'text-slate-600 hover:text-slate-950'
+                              ? 'bg-[#FF5C35] text-[#141416]'
+                              : 'text-[#F4F4F6]/60 hover:text-white'
                           }`}
                         >
                           Q{idx + 1}
@@ -887,7 +890,7 @@ export function ActivityBuilderView({
                     <button
                       type="button"
                       onClick={handleDeleteActiveQuestion}
-                      className="text-xs font-medium text-red-700 hover:underline"
+                      className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-red-400 hover:underline"
                     >
                       Remove question
                     </button>
@@ -895,20 +898,20 @@ export function ActivityBuilderView({
                 )}
 
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-slate-700">
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                     Question type
                   </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+                  <div className="grid grid-cols-3 gap-1 rounded-[4px] border border-white/[0.08] bg-[#141416] p-1">
                     {(['true_false', 'single_choice', 'multiple_choice'] as QuestionType[]).map(
                       (type) => (
                         <button
                           key={type}
                           type="button"
                           onClick={() => handleChangeQuestionType(type)}
-                          className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                          className={`rounded-[3px] px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                             activeQuestion.question_type === type
-                              ? 'bg-white text-slate-950 shadow-sm'
-                              : 'text-slate-600 hover:text-slate-950'
+                              ? 'bg-[#FF5C35] text-[#141416]'
+                              : 'text-[#F4F4F6]/60 hover:text-white'
                           }`}
                         >
                           {QUESTION_TYPE_LABELS[type]}
@@ -921,7 +924,7 @@ export function ActivityBuilderView({
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="q-prompt"
-                    className="text-xs font-semibold text-slate-700"
+                    className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70"
                   >
                     Prompt
                   </label>
@@ -933,13 +936,13 @@ export function ActivityBuilderView({
                       updateActiveQuestion((q) => ({ ...q, prompt: e.target.value }))
                     }
                     placeholder="Write the question students will see when the video pauses."
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                    className="rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 py-2 text-sm text-[#F4F4F6] placeholder:text-[#F4F4F6]/30 focus:border-[#FF5C35] focus:outline-none"
                   />
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700">
+                    <span className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                       {activeQuestion.question_type === 'multiple_choice'
                         ? 'Options (check all correct)'
                         : 'Options (mark the correct one)'}
@@ -948,7 +951,7 @@ export function ActivityBuilderView({
                       <button
                         type="button"
                         onClick={handleAddOption}
-                        className="text-xs font-semibold text-teal-800 hover:underline"
+                        className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#FF5C35] hover:underline"
                       >
                         + Add option
                       </button>
@@ -992,7 +995,7 @@ export function ActivityBuilderView({
                             checked={isChecked}
                             onChange={toggleCorrect}
                             aria-label={`Mark "${option.label}" as correct`}
-                            className="h-4 w-4 shrink-0 accent-teal-700"
+                            className="h-4 w-4 shrink-0 accent-[#FF5C35]"
                           />
                           <input
                             type="text"
@@ -1008,14 +1011,14 @@ export function ActivityBuilderView({
                                 ),
                               }))
                             }
-                            className="min-h-[38px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 disabled:bg-slate-50 disabled:text-slate-700 focus:border-teal-700 focus:outline-none"
+                            className="min-h-[38px] flex-1 rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 text-sm text-[#F4F4F6] disabled:bg-white/[0.03] disabled:text-[#F4F4F6]/60 focus:border-[#FF5C35] focus:outline-none"
                           />
                           {activeQuestion.question_type !== 'true_false' &&
                             activeQuestion.options_json.length > 2 && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveOption(option.id)}
-                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] text-[#F4F4F6]/45 transition-colors hover:bg-red-500/10 hover:text-red-400"
                                 aria-label="Remove option"
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1030,7 +1033,7 @@ export function ActivityBuilderView({
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="q-explanation"
-                    className="text-xs font-semibold text-slate-700"
+                    className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70"
                   >
                     Student explanation (optional)
                   </label>
@@ -1045,7 +1048,7 @@ export function ActivityBuilderView({
                       }))
                     }
                     placeholder="Short feedback shown after checking the answer."
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+                    className="rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 py-2 text-sm text-[#F4F4F6] placeholder:text-[#F4F4F6]/30 focus:border-[#FF5C35] focus:outline-none"
                   />
                 </div>
               </div>

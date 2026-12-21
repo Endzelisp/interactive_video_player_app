@@ -1,29 +1,29 @@
 import type { Metadata } from 'next';
-import { Fraunces, IBM_Plex_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Inter, Space_Grotesk, Space_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { DatabaseProvider } from '@/components/providers/DatabaseProvider';
 import { TopBar } from '@/components/layout/TopBar';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import './globals.css';
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--font-fraunces',
-  display: 'swap',
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
+const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-plus-jakarta',
+  variable: '--font-space-grotesk',
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const inter = Inter({
+  subsets: ['latin', 'cyrillic'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const spaceMono = Space_Mono({
   subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-ibm-plex-mono',
+  weight: ['400', '700'],
+  variable: '--font-space-mono',
   display: 'swap',
 });
 
@@ -43,9 +43,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${plusJakartaSans.variable} ${ibmPlexMono.variable}`}
+      className={`${spaceGrotesk.variable} ${inter.variable} ${spaceMono.variable}`}
     >
-      <body className="bg-[#F7F8FA] text-[#111827] antialiased selection:bg-[#CCFBF1] selection:text-[#0F766E]">
+      <body className="bg-[#141416] text-[#F4F4F6] antialiased selection:bg-[#FF5C35] selection:text-[#141416]">
         <DatabaseProvider>
           <div className="flex min-h-screen flex-col">
             <TopBar />

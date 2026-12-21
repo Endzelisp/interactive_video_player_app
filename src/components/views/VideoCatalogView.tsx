@@ -412,32 +412,32 @@ export function VideoCatalogView() {
   };
 
   const dropzoneStateClass = isUploading
-    ? 'border-teal-400 bg-teal-50/40'
+    ? 'border-[#FF5C35]/60 bg-[#FF5C35]/[0.06]'
     : isDragging
-      ? 'border-teal-700 bg-teal-50'
+      ? 'border-[#FF5C35] bg-[#FF5C35]/10'
       : isPreparing
-        ? 'border-teal-400 bg-teal-50/35'
+        ? 'border-[#FF5C35]/50 bg-[#FF5C35]/[0.05]'
         : selectedFile
-          ? 'border-emerald-300 bg-emerald-50/35 hover:border-teal-600'
-          : 'border-slate-300 bg-slate-50 hover:border-teal-600 hover:bg-teal-50/30';
+          ? 'border-emerald-500/40 bg-emerald-500/[0.06] hover:border-[#FF5C35]/60'
+          : 'border-white/[0.15] bg-[#141416] hover:border-[#FF5C35]/60 hover:bg-[#FF5C35]/[0.04]';
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto w-full max-w-6xl px-6 py-10 sm:px-8">
       <div className="mb-6">
         <Link
           href="/admin"
-          className="inline-flex min-h-[36px] items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[36px] items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/55 transition-colors hover:text-white whitespace-nowrap shrink-0"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to teacher panel
         </Link>
       </div>
 
-      <header className="mb-8 border-b border-slate-200 pb-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-slate-950">
+      <header className="mb-8 border-b border-white/[0.08] pb-6">
+        <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-white">
           Video library
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
+        <p className="mt-1.5 max-w-2xl text-sm text-[#F4F4F6]/60">
           {isLoading
             ? 'Loading your video library...'
             : db.videos.length > 0
@@ -447,10 +447,10 @@ export function VideoCatalogView() {
       </header>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-5">
+        <section className="rounded-xl border border-white/[0.08] bg-[#1E1E22] p-6 lg:col-span-5">
           <form onSubmit={handleSubmitUpload} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-slate-700">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70">
                 Video file (MP4, WebM, or MOV)
               </span>
               <label
@@ -458,47 +458,47 @@ export function VideoCatalogView() {
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`relative flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-dashed px-4 py-5 text-center transition-colors ${dropzoneStateClass}`}
+                className={`relative flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-dashed px-4 py-6 text-center transition-colors ${dropzoneStateClass}`}
               >
                 {isUploading && selectedFile ? (
                   <div className="flex w-full flex-col items-center gap-3 py-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                      <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+                    <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#FF5C35]" aria-hidden="true" />
                       <span>
                         {uploadProgress < 100
                           ? `Uploading video... ${uploadProgress}%`
                           : 'Finishing upload...'}
                       </span>
                     </div>
-                    <p className="max-w-full truncate text-xs text-slate-600">
+                    <p className="max-w-full truncate font-mono text-xs text-[#F4F4F6]/50">
                       {selectedFile.name} · {formatFileSize(selectedFile.size)}
                     </p>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-teal-100">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                       <div
-                        className="h-full rounded-full bg-teal-700 transition-[width] duration-200 ease-out"
+                        className="h-full rounded-full bg-[#FF5C35] transition-[width] duration-200 ease-out"
                         style={{ width: `${Math.max(4, uploadProgress)}%` }}
                       />
                     </div>
                   </div>
                 ) : isPreparing && selectedFile ? (
                   <div className="flex w-full flex-col items-center gap-3 py-1">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-teal-900">
-                      <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+                    <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#FF5C35]" aria-hidden="true" />
                       <span>Loading video... {prepProgress}%</span>
                     </div>
-                    <p className="max-w-full truncate text-xs text-slate-600">
+                    <p className="max-w-full truncate font-mono text-xs text-[#F4F4F6]/50">
                       {selectedFile.name} · {formatFileSize(selectedFile.size)}
                     </p>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-teal-100">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                       <div
-                        className="h-full rounded-full bg-teal-600 transition-[width] duration-150 ease-out"
+                        className="h-full rounded-full bg-[#FF5C35] transition-[width] duration-150 ease-out"
                         style={{ width: `${prepProgress}%` }}
                       />
                     </div>
                   </div>
                 ) : selectedFile ? (
                   <div className="flex w-full items-center gap-3 text-left">
-                    <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-900">
+                    <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md border border-white/[0.1] bg-[#141416]">
                       {previewUrl && (
                         <video
                           src={`${previewUrl}#t=0.5`}
@@ -510,10 +510,10 @@ export function VideoCatalogView() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900">
+                      <p className="truncate text-sm font-semibold text-white">
                         {selectedFile.name}
                       </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                      <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-400">
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
                           Ready
@@ -524,7 +524,7 @@ export function VideoCatalogView() {
                           {formatFileSize(selectedFile.size)}
                         </span>
                       </p>
-                      <span className="mt-1 inline-block text-xs font-medium text-teal-800 underline underline-offset-2">
+                      <span className="mt-1 inline-block font-mono text-[11px] uppercase tracking-[0.06em] text-[#FF5C35] underline underline-offset-2">
                         Change video
                       </span>
                     </div>
@@ -535,7 +535,7 @@ export function VideoCatalogView() {
                         e.stopPropagation();
                         clearSelectedFile();
                       }}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-white/[0.1] bg-[#1E1E22] text-[#F4F4F6]/60 transition-colors hover:border-red-500/40 hover:text-red-400"
                       aria-label="Remove selected video"
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
@@ -543,8 +543,8 @@ export function VideoCatalogView() {
                   </div>
                 ) : (
                   <>
-                    <Upload className="h-5 w-5 text-teal-700" aria-hidden="true" />
-                    <p className="text-sm font-medium text-slate-900">
+                    <Upload className="h-5 w-5 text-[#FF5C35]" aria-hidden="true" />
+                    <p className="text-sm font-medium text-white">
                       Choose a video from your computer
                     </p>
                   </>
@@ -567,9 +567,9 @@ export function VideoCatalogView() {
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="video-title"
-                className="text-xs font-semibold text-slate-700"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70"
               >
-                Catalog title <span className="text-red-600" aria-hidden="true">*</span>
+                Catalog title <span className="text-[#FF5C35]" aria-hidden="true">*</span>
               </label>
               <input
                 id="video-title"
@@ -579,16 +579,16 @@ export function VideoCatalogView() {
                 onChange={(e) => setTitle(e.target.value)}
                 disabled={isUploading}
                 placeholder="e.g. Short interview at a local market"
-                className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
+                className="min-h-[42px] rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 text-sm text-[#F4F4F6] placeholder:text-[#F4F4F6]/30 focus:border-[#FF5C35] focus:outline-none focus:ring-2 focus:ring-[#FF5C35]/20 disabled:opacity-60"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="video-level"
-                className="text-xs font-semibold text-slate-700"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6]/70"
               >
-                Level <span className="text-red-600" aria-hidden="true">*</span>
+                Level <span className="text-[#FF5C35]" aria-hidden="true">*</span>
               </label>
               <select
                 id="video-level"
@@ -596,15 +596,15 @@ export function VideoCatalogView() {
                 value={level}
                 onChange={(e) => setLevel(e.target.value)}
                 disabled={isUploading}
-                className={`min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60 ${
-                  level ? 'text-slate-900' : 'text-slate-400'
+                className={`min-h-[42px] rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 text-sm focus:border-[#FF5C35] focus:outline-none focus:ring-2 focus:ring-[#FF5C35]/20 disabled:opacity-60 ${
+                  level ? 'text-[#F4F4F6]' : 'text-[#F4F4F6]/40'
                 }`}
               >
-                <option value="" disabled>
+                <option value="" disabled className="bg-[#1E1E22] text-[#F4F4F6]/50">
                   Select level
                 </option>
                 {CEFR_LEVELS.map((cefr) => (
-                  <option key={cefr} value={cefr} className="text-slate-900">
+                  <option key={cefr} value={cefr} className="bg-[#1E1E22] text-[#F4F4F6]">
                     {cefr}
                   </option>
                 ))}
@@ -613,21 +613,21 @@ export function VideoCatalogView() {
 
             {error && (
               <div
-                className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900"
+                className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"
                 role="alert"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
             {feedback && (
               <div
-                className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900"
+                className="flex items-start gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200"
                 role="status"
               >
                 <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400"
                   aria-hidden="true"
                 />
                 <span>{feedback}</span>
@@ -637,7 +637,7 @@ export function VideoCatalogView() {
             <button
               type="submit"
               disabled={isUploading || isPreparing}
-              className="mt-1 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-70"
+              className="mt-1 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[4px] bg-[#FF5C35] px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-colors hover:bg-[#ff7552] disabled:cursor-not-allowed disabled:opacity-70"
             >
               {(isUploading || isPreparing) && (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -656,38 +656,38 @@ export function VideoCatalogView() {
         <section className="lg:col-span-7">
           {dbError && (
             <div
-              className="mb-4 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
+              className="mb-4 flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200"
               role="alert"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
               <span>{dbError}</span>
             </div>
           )}
 
           {deleteError && (
             <div
-              className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+              className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
               role="alert"
             >
               <span>{deleteError}</span>
               <button
                 type="button"
                 onClick={() => setDeleteError(null)}
-                className="font-semibold underline shrink-0"
+                className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] underline shrink-0"
               >
                 Dismiss
               </button>
             </div>
           )}
 
-          <div className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="flex flex-col divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.08] bg-[#1E1E22]">
             {isLoading ? (
-              <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-teal-700" aria-hidden="true" />
+              <div className="flex items-center justify-center gap-2 p-12 font-mono text-xs tracking-[0.05em] text-[#F4F4F6]/50">
+                <Loader2 className="h-4 w-4 animate-spin text-[#FF5C35]" aria-hidden="true" />
                 Loading videos
               </div>
             ) : db.videos.length === 0 ? (
-              <div className="p-12 text-center text-sm text-slate-500">
+              <div className="p-12 text-center font-mono text-xs leading-relaxed tracking-[0.04em] text-[#F4F4F6]/45">
                 No videos in your library yet. Upload your first MP4, WebM, or MOV video on the left to get started.
               </div>
             ) : (
@@ -701,9 +701,9 @@ export function VideoCatalogView() {
                 return (
                   <article
                     key={video.id}
-                    className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center"
+                    className="flex flex-col gap-4 p-4 transition-colors hover:bg-white/[0.02] sm:flex-row sm:items-center"
                   >
-                    <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-900 sm:w-44 sm:shrink-0">
+                    <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#141416] sm:w-44 sm:shrink-0">
                       {video.thumbnail_url ? (
                         <img
                           src={video.thumbnail_url}
@@ -720,20 +720,20 @@ export function VideoCatalogView() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 px-3 text-center text-xs text-white/90">
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1E1E22] to-[#141416] px-3 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[#F4F4F6]/50">
                           ImageKit Video
                         </div>
                       )}
                     </div>
 
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <h2 className="truncate text-base font-semibold text-slate-950">
+                      <h2 className="truncate font-display text-base font-semibold text-white">
                         {video.title}
                       </h2>
-                      <p className="truncate font-mono text-xs text-slate-500">
+                      <p className="truncate font-mono text-xs text-[#F4F4F6]/45">
                         {video.imagekit_path}
                       </p>
-                      <p className="text-xs tabular-nums text-slate-600">
+                      <p className="font-mono text-[11px] tabular-nums text-[#F4F4F6]/60">
                         {[
                           video.language,
                           video.level,
@@ -748,7 +748,7 @@ export function VideoCatalogView() {
                     <div className="flex items-center gap-2 sm:shrink-0">
                       <Link
                         href={`/admin/activities/new?videoId=${video.id}`}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-50 whitespace-nowrap shrink-0"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-white/[0.12] bg-[#141416] px-3 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#FF5C35] transition-colors hover:border-[#FF5C35]/60 hover:bg-[#FF5C35]/10 whitespace-nowrap shrink-0"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         Use in activity
@@ -756,7 +756,7 @@ export function VideoCatalogView() {
                       <button
                         type="button"
                         onClick={() => void handleDelete(video.id, video.video_url)}
-                        className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
+                        className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-[4px] border border-white/[0.1] bg-[#141416] text-[#F4F4F6]/50 transition-colors hover:border-red-500/40 hover:text-red-400"
                         aria-label={`Delete ${video.title}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
