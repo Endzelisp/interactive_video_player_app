@@ -1,3 +1,6 @@
+'use client';
+
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -8,39 +11,27 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { SeedPayload } from '../data/seed';
+import { useDatabase } from '@/components/providers/DatabaseProvider';
 import {
   getVideoUsageCount,
   hasSessionBlobVideo,
   registerSessionVideoUrl,
-} from '../data/store';
-import type { VideoRow } from '../types/database';
+} from '@/data/store';
 import {
   formatTimestamp,
   generateId,
   readLocalVideoDuration,
   slugify,
   validateImageKitUrl,
-} from '../utils/media';
+} from '@/utils/media';
 
-interface VideoCatalogPageProps {
-  db: SeedPayload;
-  onNavigate: (path: string) => void;
-  onAddVideo: (video: Omit<VideoRow, 'id' | 'created_at'> & { id?: string }) => VideoRow;
-  onDeleteVideo: (videoId: string) => { ok: true } | { ok: false; reason: string };
-}
-
-export function VideoCatalogPage({
-  db,
-  onNavigate,
-  onAddVideo,
-  onDeleteVideo,
-}: VideoCatalogPageProps) {
+export function VideoCatalogView() {
+  const { db, addVideo, deleteVideo } = useDatabase();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [mode, setMode] = useState<'upload' | 'url'>('upload');
 
   const [title, setTitle] = useState('');
-  const [language, setLanguage] = useState('Español');
+  const [language, setLanguage] = useState('English');
   const [level, setLevel] = useState('B1');
   const [durationInput, setDurationInput] = useState('60');
   const [imagekitUrl, setImagekitUrl] = useState('');
@@ -60,7 +51,7 @@ export function VideoCatalogPage({
       return;
     }
     if (!file.type.startsWith('video/')) {
-      setError('Selecciona un archivo de video válido (MP4, WebM o MOV).');
+      setError('Please select a valid video file (MP4, WebM, or MOV).');
       return;
     }
     setSelectedFile(file);
@@ -78,18 +69,18 @@ export function VideoCatalogPage({
     setFeedback(null);
 
     if (!title.trim()) {
-      setError('Escribe un título para identificar el video en el catálogo.');
+      setError('Please enter a title for the video in the catalog.');
       return;
     }
     if (!selectedFile) {
-      setError('Selecciona un archivo de video antes de registrarlo.');
+      setError('Please choose a video file before saving.');
       return;
     }
 
     const id = generateId('vid');
     const safeSlug = slugify(title) || id;
     const ext = selectedFile.name.split('.').pop()?.toLowerCase() || 'mp4';
-    const path = `/videos/${slugify(language) || 'general'}/${safeSlug}.${ext}`;
+    const path = `/videos/${slugify(language) || 'english'}/${safeSlug}.${ext}`;
     const objectUrl = URL.createObjectURL(selectedFile);
     registerSessionVideoUrl(id, objectUrl);
 
@@ -98,12 +89,12 @@ export function VideoCatalogPage({
       detectedDuration || Number.parseFloat(durationInput) || 60,
     );
 
-    onAddVideo({
+    addVideo({
       id,
       title: title.trim(),
       imagekit_file_id: `ik_pending_${id}`,
       imagekit_path: path,
-      video_url: `https://ik.imagekit.io/tu-endpoint${path}`,
+      video_url: `https://ik.imagekit.io/your-endpoint${path}`,
       duration_seconds: parsedDuration,
       thumbnail_url: null,
       language: language.trim() || null,
@@ -115,7 +106,7 @@ export function VideoCatalogPage({
     setDetectedDuration(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
     setFeedback(
-      'Video agregado al catálogo. Ya puedes reproducirlo en el builder durante esta sesión y reutilizarlo en varias actividades.',
+      'Video added to the library. You can play it inside the builder during this session and reuse it across multiple activities.',
     );
   };
 
@@ -125,17 +116,17 @@ export function VideoCatalogPage({
     setFeedback(null);
 
     if (!title.trim()) {
-      setError('Escribe un título descriptivo para el video.');
+      setError('Please enter a descriptive title for the video.');
       return;
     }
     const check = validateImageKitUrl(imagekitUrl);
     if (!check.valid || !check.normalizedUrl || !check.extractedPath) {
-      setError(check.error || 'URL de ImageKit inválida.');
+      setError(check.error || 'Invalid ImageKit URL.');
       return;
     }
 
     const parsedDuration = Math.max(1, Number.parseFloat(durationInput) || 60);
-    onAddVideo({
+    addVideo({
       title: title.trim(),
       imagekit_file_id: `ik_${generateId('file')}`,
       imagekit_path: check.extractedPath,
@@ -148,12 +139,12 @@ export function VideoCatalogPage({
 
     setTitle('');
     setImagekitUrl('');
-    setFeedback('Video de ImageKit registrado correctamente en el catálogo reutilizable.');
+    setFeedback('ImageKit video registered in the reusable library.');
   };
 
   const handleDelete = (videoId: string) => {
     setDeleteError(null);
-    const result = onDeleteVideo(videoId);
+    const result = deleteVideo(videoId);
     if (!result.ok) {
       setDeleteError(result.reason);
     }
@@ -162,35 +153,33 @@ export function VideoCatalogPage({
   return (
     <main className="mx-auto max-w-6xl px-6 py-10">
       <div className="mb-6">
-        <button
-          type="button"
-          onClick={() => onNavigate('/admin')}
+        <Link
+          href="/admin"
           className="inline-flex min-h-[36px] items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 whitespace-nowrap shrink-0"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Volver al panel docente
-        </button>
+          Back to teacher panel
+        </Link>
       </div>
 
       <header className="mb-8 border-b border-slate-200 pb-6">
         <p className="text-xs font-medium text-teal-800">
-          Catálogo reutilizable · Solo fuente ImageKit
+          Reusable library · ImageKit source only
         </p>
         <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-slate-950">
-          Biblioteca de videos
+          Video library
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
-          Sube un video una sola vez y reutilízalo en múltiples actividades con distintos niveles o pausas. En producción, la subida se firma desde el endpoint <span className="font-mono text-slate-800">/api/imagekit/auth</span>.
+          Upload a video once and reuse it across multiple activities with different levels or pauses. In production, uploads are signed server-side via <span className="font-mono text-slate-800">/api/imagekit/auth</span>.
         </p>
       </header>
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        {/* Panel de registro / subida */}
         <section className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-5">
           <div
             className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
             role="tablist"
-            aria-label="Método para agregar video"
+            aria-label="Method to add video"
           >
             <button
               type="button"
@@ -207,7 +196,7 @@ export function VideoCatalogPage({
               }`}
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              Subir archivo
+              Upload file
             </button>
             <button
               type="button"
@@ -224,7 +213,7 @@ export function VideoCatalogPage({
               }`}
             >
               <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              URL de ImageKit
+              ImageKit URL
             </button>
           </div>
 
@@ -235,7 +224,7 @@ export function VideoCatalogPage({
             {mode === 'upload' ? (
               <div className="flex flex-col gap-2">
                 <label className="text-xs font-semibold text-slate-700">
-                  Archivo de video (MP4, WebM o MOV)
+                  Video file (MP4, WebM, or MOV)
                 </label>
                 <div
                   onClick={() => fileInputRef.current?.click()}
@@ -243,12 +232,12 @@ export function VideoCatalogPage({
                 >
                   <Upload className="h-5 w-5 text-teal-700" aria-hidden="true" />
                   <p className="text-sm font-medium text-slate-900">
-                    {selectedFile ? selectedFile.name : 'Seleccionar video del equipo'}
+                    {selectedFile ? selectedFile.name : 'Choose a video from your computer'}
                   </p>
                   <p className="text-xs text-slate-500">
                     {selectedFile && detectedDuration
-                      ? `Duración detectada: ${formatTimestamp(detectedDuration)}`
-                      : 'Vista previa directa en navegador (simulación de firma ImageKit)'}
+                      ? `Detected duration: ${formatTimestamp(detectedDuration)}`
+                      : 'Direct browser preview (simulates ImageKit signed upload)'}
                   </p>
                   <input
                     ref={fileInputRef}
@@ -265,7 +254,7 @@ export function VideoCatalogPage({
                   htmlFor="ik-url"
                   className="text-xs font-semibold text-slate-700"
                 >
-                  URL pública de ImageKit
+                  Public ImageKit URL
                 </label>
                 <input
                   id="ik-url"
@@ -275,11 +264,11 @@ export function VideoCatalogPage({
                     setImagekitUrl(e.target.value);
                     setError(null);
                   }}
-                  placeholder="https://ik.imagekit.io/tu_id/videos/leccion.mp4"
+                  placeholder="https://ik.imagekit.io/your_id/videos/lesson.mp4"
                   className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
                 />
                 <p className="text-xs text-slate-500">
-                  No se permiten embeds de YouTube, Vimeo ni otros servidores externos.
+                  YouTube, Vimeo, and other external embeds are not accepted.
                 </p>
               </div>
             )}
@@ -289,14 +278,14 @@ export function VideoCatalogPage({
                 htmlFor="video-title"
                 className="text-xs font-semibold text-slate-700"
               >
-                Título en el catálogo
+                Catalog title
               </label>
               <input
                 id="video-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ej. Entrevista breve en mercado local"
+                placeholder="e.g. Short interview at a local market"
                 className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
               />
             </div>
@@ -307,7 +296,7 @@ export function VideoCatalogPage({
                   htmlFor="video-lang"
                   className="text-xs font-semibold text-slate-700"
                 >
-                  Idioma
+                  Subject
                 </label>
                 <input
                   id="video-lang"
@@ -323,7 +312,7 @@ export function VideoCatalogPage({
                   htmlFor="video-level"
                   className="text-xs font-semibold text-slate-700"
                 >
-                  Nivel
+                  Level
                 </label>
                 <input
                   id="video-level"
@@ -339,7 +328,7 @@ export function VideoCatalogPage({
                   htmlFor="video-duration"
                   className="text-xs font-semibold text-slate-700"
                 >
-                  Segundos
+                  Seconds
                 </label>
                 <input
                   id="video-duration"
@@ -379,12 +368,11 @@ export function VideoCatalogPage({
               type="submit"
               className="mt-1 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800"
             >
-              Guardar en catálogo
+              Save to library
             </button>
           </form>
         </section>
 
-        {/* Listado de videos reutilizables */}
         <section className="lg:col-span-7">
           {deleteError && (
             <div
@@ -397,7 +385,7 @@ export function VideoCatalogPage({
                 onClick={() => setDeleteError(null)}
                 className="font-semibold underline shrink-0"
               >
-                Cerrar
+                Dismiss
               </button>
             </div>
           )}
@@ -422,7 +410,7 @@ export function VideoCatalogPage({
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-teal-950 px-3 text-center text-xs text-white/90">
-                        {localActive ? 'Video local listo' : 'ImageKit Video'}
+                        {localActive ? 'Local video ready' : 'ImageKit Video'}
                       </div>
                     )}
                   </div>
@@ -439,7 +427,7 @@ export function VideoCatalogPage({
                         video.language,
                         video.level,
                         formatTimestamp(video.duration_seconds),
-                        `Usado en ${usage} actividad${usage === 1 ? '' : 'es'}`,
+                        `Used in ${usage} activit${usage === 1 ? 'y' : 'ies'}`,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -447,21 +435,18 @@ export function VideoCatalogPage({
                   </div>
 
                   <div className="flex items-center gap-2 sm:shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onNavigate(`/admin/actividades/nueva?videoId=${video.id}`)
-                      }
+                    <Link
+                      href={`/admin/activities/new?videoId=${video.id}`}
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-teal-800 transition-colors hover:bg-teal-50 whitespace-nowrap shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Usar en actividad
-                    </button>
+                      Use in activity
+                    </Link>
                     <button
                       type="button"
                       onClick={() => handleDelete(video.id)}
                       className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
-                      aria-label={`Eliminar ${video.title}`}
+                      aria-label={`Delete ${video.title}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

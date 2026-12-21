@@ -1,3 +1,6 @@
+'use client';
+
+import Link from 'next/link';
 import { useState } from 'react';
 import {
   Check,
@@ -9,28 +12,15 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import type { SeedPayload } from '../data/seed';
+import { useDatabase } from '@/components/providers/DatabaseProvider';
 import {
   getActivityCheckpointCount,
   getActivityQuestionCount,
-} from '../data/store';
-import { formatTimestamp } from '../utils/media';
+} from '@/data/store';
+import { formatTimestamp } from '@/utils/media';
 
-interface AdminActivitiesPageProps {
-  db: SeedPayload;
-  onNavigate: (path: string) => void;
-  onTogglePublished: (activityId: string) => void;
-  onDeleteActivity: (activityId: string) => void;
-  onResetDemoData: () => void;
-}
-
-export function AdminActivitiesPage({
-  db,
-  onNavigate,
-  onTogglePublished,
-  onDeleteActivity,
-  onResetDemoData,
-}: AdminActivitiesPageProps) {
+export function AdminActivitiesView() {
+  const { db, togglePublished, deleteActivity, resetDemoData } = useDatabase();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'published' | 'draft'>('all');
@@ -44,11 +34,11 @@ export function AdminActivitiesPage({
   const publishedCount = db.activities.filter((a) => a.is_published).length;
 
   const handleCopyLink = async (activityId: string, slug: string) => {
-    const shareUrl = `${window.location.origin}/actividad/${slug}`;
+    const shareUrl = `${window.location.origin}/activity/${slug}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
     } catch {
-      // Fallback silencioso si el navegador bloquea clipboard en iframe
+      // Ignore if clipboard API is unavailable inside sandbox iframe
     }
     setCopiedId(activityId);
     window.setTimeout(() => {
@@ -58,53 +48,49 @@ export function AdminActivitiesPage({
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-10">
-      {/* Cabecera */}
       <header className="mb-8 flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-medium text-teal-800">
-            Panel docente · Acceso abierto en fase de diseño
+            Teacher Panel · Open access during design phase
           </p>
           <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-slate-950">
-            Actividades interactivas
+            Interactive activities
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
-            {db.activities.length} actividad{db.activities.length === 1 ? '' : 'es'} ·{' '}
-            {publishedCount} publicada{publishedCount === 1 ? '' : 's'} ·{' '}
-            {db.videos.length} video{db.videos.length === 1 ? '' : 's'} en catálogo
+            {db.activities.length} activit{db.activities.length === 1 ? 'y' : 'ies'} ·{' '}
+            {publishedCount} published ·{' '}
+            {db.videos.length} video{db.videos.length === 1 ? '' : 's'} in catalog
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('/admin/videos')}
+          <Link
+            href="/admin/videos"
             className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Film className="h-4 w-4 text-slate-600" aria-hidden="true" />
-            Catálogo de videos
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('/admin/actividades/nueva')}
+            Video library
+          </Link>
+          <Link
+            href="/admin/activities/new"
             className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Nueva actividad
-          </button>
+            New activity
+          </Link>
         </div>
       </header>
 
-      {/* Barra de filtro */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div
           className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 p-1"
           role="tablist"
-          aria-label="Filtrar actividades"
+          aria-label="Filter activities"
         >
           {[
-            { id: 'all', label: 'Todas' },
-            { id: 'published', label: 'Publicadas' },
-            { id: 'draft', label: 'Borradores' },
+            { id: 'all', label: 'All' },
+            { id: 'published', label: 'Published' },
+            { id: 'draft', label: 'Drafts' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -125,30 +111,29 @@ export function AdminActivitiesPage({
 
         <button
           type="button"
-          onClick={onResetDemoData}
+          onClick={resetDemoData}
           className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900 whitespace-nowrap shrink-0"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Restaurar datos de ejemplo
+          Restore sample data
         </button>
       </div>
 
-      {/* Tabla limpia sin pills */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         {filtered.length === 0 ? (
           <div className="p-12 text-center text-sm text-slate-600">
-            No hay actividades en esta vista.
+            No activities match this filter.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
-                  <th className="px-5 py-3.5">Actividad y ruta pública</th>
-                  <th className="px-5 py-3.5">Video base (ImageKit)</th>
-                  <th className="px-5 py-3.5">Pausas</th>
-                  <th className="px-5 py-3.5">Estado</th>
-                  <th className="px-5 py-3.5 text-right">Acciones</th>
+                  <th className="px-5 py-3.5">Activity &amp; shareable route</th>
+                  <th className="px-5 py-3.5">Source video (ImageKit)</th>
+                  <th className="px-5 py-3.5">Pauses</th>
+                  <th className="px-5 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -164,13 +149,13 @@ export function AdminActivitiesPage({
                       <td className="px-5 py-4">
                         <p className="font-semibold text-slate-950">{activity.title}</p>
                         <p className="mt-0.5 font-mono text-xs text-slate-500">
-                          /actividad/{activity.slug}
+                          /activity/{activity.slug}
                         </p>
                       </td>
 
                       <td className="px-5 py-4">
                         <p className="font-medium text-slate-800">
-                          {video ? video.title : 'Video eliminado'}
+                          {video ? video.title : 'Deleted video'}
                         </p>
                         {video && (
                           <p className="mt-0.5 font-mono text-xs tabular-nums text-slate-500">
@@ -180,20 +165,20 @@ export function AdminActivitiesPage({
                       </td>
 
                       <td className="px-5 py-4 font-mono text-xs tabular-nums text-slate-700">
-                        {cpCount} · {qCount} preg.
+                        {cpCount} · {qCount} q.
                       </td>
 
                       <td className="px-5 py-4">
                         <button
                           type="button"
-                          onClick={() => onTogglePublished(activity.id)}
+                          onClick={() => togglePublished(activity.id)}
                           className={`text-xs font-semibold underline decoration-dotted underline-offset-4 transition-colors whitespace-nowrap ${
                             activity.is_published
                               ? 'text-emerald-800 hover:text-emerald-950'
                               : 'text-slate-600 hover:text-slate-950'
                           }`}
                         >
-                          {activity.is_published ? 'Publicada' : 'Borrador'}
+                          {activity.is_published ? 'Published' : 'Draft'}
                         </button>
                       </td>
 
@@ -207,55 +192,51 @@ export function AdminActivitiesPage({
                             {isCopied ? (
                               <>
                                 <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                                Copiado
+                                Copied
                               </>
                             ) : (
                               <>
                                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                Copiar enlace
+                                Copy link
                               </>
                             )}
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => onNavigate(`/actividad/${activity.slug}`)}
+                          <Link
+                            href={`/activity/${activity.slug}`}
                             className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
-                            title="Abrir vista pública"
+                            title="Open student view"
                           >
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            Abrir
-                          </button>
+                            Open
+                          </Link>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onNavigate(`/admin/actividades/${activity.id}/editar`)
-                            }
+                          <Link
+                            href={`/admin/activities/${activity.id}/edit`}
                             className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
                           >
                             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            Editar
-                          </button>
+                            Edit
+                          </Link>
 
                           {confirming ? (
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  onDeleteActivity(activity.id);
+                                  deleteActivity(activity.id);
                                   setConfirmDeleteId(null);
                                 }}
                                 className="inline-flex min-h-[34px] items-center rounded-md bg-red-700 px-2.5 text-xs font-semibold text-white hover:bg-red-800 whitespace-nowrap shrink-0"
                               >
-                                Eliminar
+                                Delete
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
                                 className="inline-flex min-h-[34px] items-center rounded-md px-2 text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
                               >
-                                No
+                                Cancel
                               </button>
                             </div>
                           ) : (
@@ -263,7 +244,7 @@ export function AdminActivitiesPage({
                               type="button"
                               onClick={() => setConfirmDeleteId(activity.id)}
                               className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-700"
-                              aria-label={`Eliminar ${activity.title}`}
+                              aria-label={`Delete ${activity.title}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>

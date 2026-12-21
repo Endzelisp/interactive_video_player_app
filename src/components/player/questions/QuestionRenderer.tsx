@@ -1,3 +1,5 @@
+'use client';
+
 import { useState, useEffect } from 'react';
 import { CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import {
@@ -142,7 +144,7 @@ export function QuestionRenderer({
           )}
           <div className="flex flex-col gap-1">
             <span className="font-semibold">
-              {isCorrect ? 'Respuesta correcta' : 'Revisa tu respuesta'}
+              {isCorrect ? 'Correct answer' : 'Review your answer'}
             </span>
             {question.explanation && (
               <p className="text-sm leading-relaxed opacity-90">{question.explanation}</p>
@@ -160,7 +162,7 @@ export function QuestionRenderer({
               className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Intentar de nuevo
+              Try again
             </button>
           )}
         </div>
@@ -173,7 +175,7 @@ export function QuestionRenderer({
               onClick={handleSubmit}
               className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 whitespace-nowrap shrink-0"
             >
-              Comprobar respuesta
+              Check answer
             </button>
           ) : (
             <button

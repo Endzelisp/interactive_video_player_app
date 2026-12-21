@@ -1,22 +1,21 @@
+'use client';
+
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Circle, Pencil } from 'lucide-react';
-import type { SeedPayload } from '../data/seed';
-import { buildActivityBundle } from '../data/store';
-import { QUESTION_TYPE_LABELS } from '../types/database';
-import { formatTimestamp } from '../utils/media';
-import { InteractiveVideoPlayer } from '../components/player/InteractiveVideoPlayer';
+import { useDatabase } from '@/components/providers/DatabaseProvider';
+import { buildActivityBundle } from '@/data/store';
+import { QUESTION_TYPE_LABELS } from '@/types/database';
+import { formatTimestamp } from '@/utils/media';
+import { InteractiveVideoPlayer } from '@/components/player/InteractiveVideoPlayer';
 
-interface StudentActivityPageProps {
+interface StudentActivityViewProps {
   slug: string;
-  db: SeedPayload;
-  onNavigate: (path: string) => void;
 }
 
-export function StudentActivityPage({
-  slug,
-  db,
-  onNavigate,
-}: StudentActivityPageProps) {
+export function StudentActivityView({ slug }: StudentActivityViewProps) {
+  const { db } = useDatabase();
+
   const bundle = useMemo(() => {
     const activity = db.activities.find((a) => a.slug === slug);
     if (!activity) return null;
@@ -34,19 +33,18 @@ export function StudentActivityPage({
     return (
       <main className="mx-auto max-w-3xl px-6 py-20 text-center">
         <h1 className="font-display text-3xl font-semibold text-slate-950">
-          Actividad no encontrada
+          Activity not found
         </h1>
         <p className="mt-3 text-sm text-slate-600">
-          El enlace <span className="font-mono text-slate-800">/actividad/{slug}</span> no corresponde a ninguna actividad disponible.
+          The link <span className="font-mono text-slate-800">/activity/{slug}</span> does not match any available activity.
         </p>
         <div className="mt-8 flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('/')}
+          <Link
+            href="/"
             className="inline-flex min-h-[40px] items-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800"
           >
-            Volver al catálogo
-          </button>
+            Back to catalog
+          </Link>
         </div>
       </main>
     );
@@ -63,31 +61,29 @@ export function StudentActivityPage({
   return (
     <main className="mx-auto max-w-6xl px-6 py-8 sm:py-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('/')}
+        <Link
+          href="/"
           className="inline-flex min-h-[36px] items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 whitespace-nowrap shrink-0"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Catálogo de actividades
-        </button>
+          Activity catalog
+        </Link>
 
-        <button
-          type="button"
-          onClick={() => onNavigate(`/admin/actividades/${activity.id}/editar`)}
+        <Link
+          href={`/admin/activities/${activity.id}/edit`}
           className="inline-flex min-h-[36px] items-center gap-2 text-xs font-medium text-slate-600 transition-colors hover:text-teal-800 whitespace-nowrap shrink-0"
         >
           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-          Editar en panel docente
-        </button>
+          Edit in teacher panel
+        </Link>
       </div>
 
-      {/* Cabecera de la actividad */}
+      {/* Activity header */}
       <header className="mb-6 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span>{activity.language || video.language || 'Idioma'}</span>
+          <span>{activity.language || video.language || 'English'}</span>
           <span aria-hidden="true">·</span>
-          <span>{activity.level || video.level || 'Práctica libre'}</span>
+          <span>{activity.level || video.level || 'Open practice'}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">
             {formatTimestamp(video.duration_seconds)}
@@ -95,7 +91,7 @@ export function StudentActivityPage({
           {!activity.is_published && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-medium text-amber-800">Vista previa de borrador</span>
+              <span className="font-medium text-amber-800">Draft preview</span>
             </>
           )}
         </div>
@@ -109,7 +105,7 @@ export function StudentActivityPage({
         )}
       </header>
 
-      {/* Layout 2 zonas: escenario de video (70%) + índice de pausas (30%) */}
+      {/* 2-zone layout */}
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         <section className="lg:col-span-8">
           <InteractiveVideoPlayer
@@ -126,16 +122,16 @@ export function StudentActivityPage({
         <aside className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-4">
           <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-slate-100 pb-3">
             <h2 className="text-sm font-semibold text-slate-950">
-              Pausas interactivas
+              Interactive pauses
             </h2>
             <span className="font-mono text-xs tabular-nums text-slate-500">
-              {completedCount} / {totalCheckpoints} completadas
+              {completedCount} / {totalCheckpoints} done
             </span>
           </div>
 
           {checkpoints.length === 0 ? (
             <p className="text-sm text-slate-500">
-              Esta actividad no tiene pausas registradas todavía.
+              This activity has no pauses configured yet.
             </p>
           ) : (
             <ol className="flex flex-col divide-y divide-slate-100">
@@ -172,16 +168,16 @@ export function StudentActivityPage({
                             {formatTimestamp(cp.timestamp_seconds)}
                           </span>
                           <span className="text-slate-500">
-                            {done ? 'Completada' : 'Pendiente'}
+                            {done ? 'Completed' : 'Pending'}
                           </span>
                         </div>
                         <p className="line-clamp-2 text-sm font-medium text-slate-900">
-                          {cp.questions[0]?.prompt || `Pausa ${idx + 1}`}
+                          {cp.questions[0]?.prompt || `Pause ${idx + 1}`}
                         </p>
                         <p className="text-xs text-slate-500">
-                          {firstType ? QUESTION_TYPE_LABELS[firstType] : 'Sin pregunta'}
+                          {firstType ? QUESTION_TYPE_LABELS[firstType] : 'No question'}
                           {cp.questions.length > 1
-                            ? ` · ${cp.questions.length} preguntas`
+                            ? ` · ${cp.questions.length} questions`
                             : ''}
                         </p>
                       </div>

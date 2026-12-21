@@ -1,3 +1,5 @@
+'use client';
+
 import { Check, X } from 'lucide-react';
 import type { QuestionOption } from '../../../types/database';
 
@@ -51,12 +53,12 @@ export function TrueFalseQuestion({
             {isCorrect ? (
               <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 whitespace-nowrap shrink-0">
                 <Check className="h-4 w-4" aria-hidden="true" />
-                Correcta
+                Correct
               </span>
             ) : isWrongSelection ? (
               <span className="flex items-center gap-1 text-xs font-medium text-red-700 whitespace-nowrap shrink-0">
                 <X className="h-4 w-4" aria-hidden="true" />
-                Incorrecta
+                Incorrect
               </span>
             ) : (
               <span

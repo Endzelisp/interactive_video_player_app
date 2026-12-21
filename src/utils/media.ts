@@ -51,14 +51,14 @@ export interface ImageKitValidationResult {
 export function validateImageKitUrl(rawUrl: string): ImageKitValidationResult {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
-    return { valid: false, error: 'Introduce una URL válida de ImageKit.' };
+    return { valid: false, error: 'Please enter a valid ImageKit URL.' };
   }
 
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    return { valid: false, error: 'El formato de la URL no es válido.' };
+    return { valid: false, error: 'The URL format is not valid.' };
   }
 
   const hostname = parsed.hostname.toLowerCase();
@@ -67,7 +67,7 @@ export function validateImageKitUrl(rawUrl: string): ImageKitValidationResult {
     return {
       valid: false,
       error:
-        'En esta etapa no se admiten enlaces de YouTube, Vimeo ni otras plataformas externas. Usa exclusivamente videos alojados en ImageKit.',
+        'YouTube, Vimeo, and other external video embeds are not supported right now. Please use ImageKit-hosted videos only.',
     };
   }
 
@@ -75,14 +75,14 @@ export function validateImageKitUrl(rawUrl: string): ImageKitValidationResult {
     return {
       valid: false,
       error:
-        'La URL debe pertenecer al dominio de ImageKit (https://ik.imagekit.io/...).',
+        'The URL must come from your ImageKit domain (https://ik.imagekit.io/...).',
     };
   }
 
   if (parsed.protocol !== 'https:') {
     return {
       valid: false,
-      error: 'La URL de ImageKit debe utilizar HTTPS.',
+      error: 'The ImageKit URL must use HTTPS.',
     };
   }
 
@@ -90,7 +90,7 @@ export function validateImageKitUrl(rawUrl: string): ImageKitValidationResult {
   if (pathParts.length < 2) {
     return {
       valid: false,
-      error: 'La URL debe incluir tu identificador de ImageKit y la ruta del archivo de video.',
+      error: 'The URL must include your ImageKit ID and the video file path.',
     };
   }
 

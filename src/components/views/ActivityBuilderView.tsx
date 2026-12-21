@@ -1,3 +1,6 @@
+'use client';
+
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -10,19 +13,18 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import type { SeedPayload } from '../data/seed';
-import { buildActivityBundle, type UpsertActivityPayload } from '../data/store';
+import { useDatabase } from '@/components/providers/DatabaseProvider';
+import { buildActivityBundle } from '@/data/store';
 import {
   QUESTION_TYPE_LABELS,
   TRUE_FALSE_OPTIONS,
-  type ActivityRow,
   type CheckpointQuestionRow,
   type CheckpointWithQuestions,
   type QuestionOption,
   type QuestionType,
-} from '../types/database';
-import { formatTimestamp, generateId, slugify } from '../utils/media';
-import { InteractiveVideoPlayer } from '../components/player/InteractiveVideoPlayer';
+} from '@/types/database';
+import { formatTimestamp, generateId, slugify } from '@/utils/media';
+import { InteractiveVideoPlayer } from '@/components/player/InteractiveVideoPlayer';
 
 interface DraftQuestion extends Omit<CheckpointQuestionRow, 'checkpoint_id'> {}
 
@@ -32,12 +34,9 @@ interface DraftCheckpoint {
   questions: DraftQuestion[];
 }
 
-interface ActivityBuilderPageProps {
+interface ActivityBuilderViewProps {
   activityId?: string;
   preselectedVideoId?: string;
-  db: SeedPayload;
-  onNavigate: (path: string) => void;
-  onSaveActivity: (payload: UpsertActivityPayload) => ActivityRow;
 }
 
 function createEmptyQuestion(type: QuestionType = 'single_choice'): DraftQuestion {
@@ -51,8 +50,8 @@ function createEmptyQuestion(type: QuestionType = 'single_choice'): DraftQuestio
       explanation: '',
     };
   }
-  const optA: QuestionOption = { id: generateId('opt'), label: 'Opción 1' };
-  const optB: QuestionOption = { id: generateId('opt'), label: 'Opción 2' };
+  const optA: QuestionOption = { id: generateId('opt'), label: 'Option 1' };
+  const optB: QuestionOption = { id: generateId('opt'), label: 'Option 2' };
   return {
     id: generateId('q'),
     question_type: type,
@@ -64,13 +63,12 @@ function createEmptyQuestion(type: QuestionType = 'single_choice'): DraftQuestio
   };
 }
 
-export function ActivityBuilderPage({
+export function ActivityBuilderView({
   activityId,
   preselectedVideoId,
-  db,
-  onNavigate,
-  onSaveActivity,
-}: ActivityBuilderPageProps) {
+}: ActivityBuilderViewProps) {
+  const { db, saveActivity } = useDatabase();
+
   const existingBundle = useMemo(() => {
     if (!activityId) return null;
     const found = db.activities.find((a) => a.id === activityId);
@@ -84,6 +82,7 @@ export function ActivityBuilderPage({
       ? preselectedVideoId
       : db.videos[0]?.id || '');
 
+  const [initializedFor, setInitializedFor] = useState<string>(activityId || 'new');
   const [title, setTitle] = useState(existingBundle?.activity.title || '');
   const [slug, setSlug] = useState(existingBundle?.activity.slug || '');
   const [slugTouched, setSlugTouched] = useState(Boolean(existingBundle));
@@ -93,7 +92,7 @@ export function ActivityBuilderPage({
   const [language, setLanguage] = useState(
     existingBundle?.activity.language ||
       db.videos.find((v) => v.id === initialVideoId)?.language ||
-      'Español',
+      'English',
   );
   const [level, setLevel] = useState(
     existingBundle?.activity.level ||
@@ -141,6 +140,39 @@ export function ActivityBuilderPage({
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Sync when client-side localStorage finishes hydrating an existing activity
+  useEffect(() => {
+    if (activityId && existingBundle && initializedFor !== `hydrated-${activityId}`) {
+      setTitle(existingBundle.activity.title);
+      setSlug(existingBundle.activity.slug);
+      setSlugTouched(true);
+      setDescription(existingBundle.activity.description || '');
+      setLanguage(existingBundle.activity.language || 'English');
+      setLevel(existingBundle.activity.level || 'B1');
+      setVideoId(existingBundle.video.id);
+      setIsPublished(existingBundle.activity.is_published);
+      setCheckpoints(
+        existingBundle.checkpoints.map((cp) => ({
+          id: cp.id,
+          timestamp_seconds: cp.timestamp_seconds,
+          questions: cp.questions.map((q) => ({
+            id: q.id,
+            question_type: q.question_type,
+            prompt: q.prompt,
+            options_json: q.options_json.map((o) => ({ ...o })),
+            correct_answer_json:
+              'optionIds' in q.correct_answer_json
+                ? { optionIds: [...q.correct_answer_json.optionIds] }
+                : { optionId: q.correct_answer_json.optionId },
+            explanation: q.explanation || '',
+          })),
+        })),
+      );
+      setSelectedCheckpointId(existingBundle.checkpoints[0]?.id || null);
+      setInitializedFor(`hydrated-${activityId}`);
+    }
+  }, [activityId, existingBundle, initializedFor]);
+
   const selectedVideo = db.videos.find((v) => v.id === videoId) || null;
 
   useEffect(() => {
@@ -183,7 +215,7 @@ export function ActivityBuilderPage({
       setSelectedCheckpointId(existing.id);
       setSelectedQuestionIdx(0);
       setError(
-        `Ya existe una pausa en ${formatTimestamp(existing.timestamp_seconds)}. Puedes añadir otra pregunta dentro de ella.`,
+        `A pause already exists at ${formatTimestamp(existing.timestamp_seconds)}. You can add another question inside it.`,
       );
       return;
     }
@@ -249,8 +281,8 @@ export function ActivityBuilderPage({
       const nextOptions =
         q.question_type === 'true_false' || q.options_json.length < 2
           ? [
-              { id: generateId('opt'), label: 'Opción 1' },
-              { id: generateId('opt'), label: 'Opción 2' },
+              { id: generateId('opt'), label: 'Option 1' },
+              { id: generateId('opt'), label: 'Option 2' },
             ]
           : q.options_json;
       return {
@@ -270,7 +302,7 @@ export function ActivityBuilderPage({
       ...q,
       options_json: [
         ...q.options_json,
-        { id: generateId('opt'), label: `Opción ${q.options_json.length + 1}` },
+        { id: generateId('opt'), label: `Option ${q.options_json.length + 1}` },
       ],
     }));
   };
@@ -339,15 +371,15 @@ export function ActivityBuilderPage({
     setSavedSlug(null);
 
     if (!title.trim()) {
-      setError('Escribe un título para la actividad.');
+      setError('Please enter a title for this activity.');
       return;
     }
     if (!selectedVideo) {
-      setError('Selecciona un video del catálogo reutilizable de ImageKit.');
+      setError('Please choose a video from the reusable ImageKit library.');
       return;
     }
     if (checkpoints.length === 0) {
-      setError('Agrega al menos una pausa en la línea de tiempo.');
+      setError('Add at least one pause on the video timeline.');
       return;
     }
 
@@ -356,7 +388,7 @@ export function ActivityBuilderPage({
         if (!q.prompt.trim()) {
           setSelectedCheckpointId(cp.id);
           setError(
-            `Completa el enunciado de la pregunta en la pausa ${formatTimestamp(cp.timestamp_seconds)}.`,
+            `Please enter the question prompt for the pause at ${formatTimestamp(cp.timestamp_seconds)}.`,
           );
           return;
         }
@@ -364,7 +396,7 @@ export function ActivityBuilderPage({
           if (q.options_json.some((o) => !o.label.trim())) {
             setSelectedCheckpointId(cp.id);
             setError(
-              `Todas las opciones deben tener texto en la pausa ${formatTimestamp(cp.timestamp_seconds)}.`,
+              `All options must have text for the pause at ${formatTimestamp(cp.timestamp_seconds)}.`,
             );
             return;
           }
@@ -375,7 +407,7 @@ export function ActivityBuilderPage({
           ) {
             setSelectedCheckpointId(cp.id);
             setError(
-              `Marca al menos una respuesta correcta en la pausa ${formatTimestamp(cp.timestamp_seconds)}.`,
+              `Select at least one correct answer for the pause at ${formatTimestamp(cp.timestamp_seconds)}.`,
             );
             return;
           }
@@ -383,7 +415,7 @@ export function ActivityBuilderPage({
       }
     }
 
-    const saved = onSaveActivity({
+    const saved = saveActivity({
       id: existingBundle?.activity.id,
       title,
       slug: slug || title,
@@ -403,10 +435,10 @@ export function ActivityBuilderPage({
     if (!savedSlug) return;
     try {
       await navigator.clipboard.writeText(
-        `${window.location.origin}/actividad/${savedSlug}`,
+        `${window.location.origin}/activity/${savedSlug}`,
       );
     } catch {
-      // Ignorar si clipboard no está disponible
+      // Ignore if clipboard is unavailable
     }
     setCopiedLink(true);
     window.setTimeout(() => setCopiedLink(false), 2000);
@@ -416,59 +448,54 @@ export function ActivityBuilderPage({
     return (
       <main className="mx-auto max-w-3xl px-6 py-20 text-center">
         <h1 className="font-display text-3xl font-semibold text-slate-950">
-          Actividad no encontrada
+          Activity not found
         </h1>
-        <button
-          type="button"
-          onClick={() => onNavigate('/admin')}
+        <Link
+          href="/admin"
           className="mt-6 inline-flex min-h-[40px] items-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white"
         >
-          Volver al panel docente
-        </button>
+          Back to teacher panel
+        </Link>
       </main>
     );
   }
 
   return (
     <main className="mx-auto max-w-7xl px-6 py-8">
-      {/* Cabecera de acción */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="flex flex-col gap-1">
-          <button
-            type="button"
-            onClick={() => onNavigate('/admin')}
+          <Link
+            href="/admin"
             className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-950"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Panel docente
-          </button>
+            Teacher Panel
+          </Link>
           <h1 className="font-display text-2xl font-semibold text-slate-950 sm:text-3xl">
-            {existingBundle ? 'Editar actividad' : 'Nueva actividad interactiva'}
+            {existingBundle ? 'Edit activity' : 'New interactive activity'}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {savedSlug && (
-            <button
-              type="button"
-              onClick={() => onNavigate(`/actividad/${savedSlug}`)}
+            <Link
+              href={`/activity/${savedSlug}`}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              Abrir vista estudiante
-            </button>
+              Open student view
+            </Link>
           )}
           <button
             type="button"
             onClick={handleSave}
             className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
           >
-            Guardar actividad
+            Save activity
           </button>
         </div>
       </div>
 
-      {/* Mensajes de validación o guardado */}
       {error && (
         <div
           className="mb-6 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
@@ -487,9 +514,9 @@ export function ActivityBuilderPage({
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
             <span>
-              Actividad guardada. Enlace público:{' '}
+              Activity saved. Public link:{' '}
               <span className="font-mono text-xs font-medium">
-                /actividad/{savedSlug}
+                /activity/{savedSlug}
               </span>
             </span>
           </div>
@@ -502,12 +529,12 @@ export function ActivityBuilderPage({
               {copiedLink ? (
                 <>
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copiado
+                  Copied
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copiar enlace
+                  Copy link
                 </>
               )}
             </button>
@@ -515,18 +542,15 @@ export function ActivityBuilderPage({
         </div>
       )}
 
-      {/* Estudio 2 columnas */}
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        {/* Columna izquierda: selector de video + reproductor + pausas */}
         <section className="flex flex-col gap-5 lg:col-span-7">
-          {/* Selector reutilizable de video */}
           <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-1 flex-col gap-1.5">
               <label
                 htmlFor="video-select"
                 className="text-xs font-semibold text-slate-700"
               >
-                Video base del catálogo (ImageKit)
+                Source video from library (ImageKit)
               </label>
               <select
                 id="video-select"
@@ -548,13 +572,12 @@ export function ActivityBuilderPage({
                 ))}
               </select>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/admin/videos')}
+            <Link
+              href="/admin/videos"
               className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
-              Subir video nuevo
-            </button>
+              Upload new video
+            </Link>
           </div>
 
           {selectedVideo ? (
@@ -570,7 +593,7 @@ export function ActivityBuilderPage({
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
                 <p className="text-xs text-slate-600">
-                  Pausa el video en el segundo exacto y registra un checkpoint interactivo.
+                  Pause the video on the exact second and add an interactive checkpoint.
                 </p>
                 <button
                   type="button"
@@ -578,7 +601,7 @@ export function ActivityBuilderPage({
                   className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Agregar pausa en{' '}
+                  Add pause at{' '}
                   <span className="font-mono tabular-nums">
                     {formatTimestamp(currentPlayhead)}
                   </span>
@@ -587,23 +610,21 @@ export function ActivityBuilderPage({
             </>
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
-              No hay videos en el catálogo. Ve a{' '}
-              <button
-                type="button"
-                onClick={() => onNavigate('/admin/videos')}
+              No videos in your library yet. Visit{' '}
+              <Link
+                href="/admin/videos"
                 className="font-semibold text-teal-800 underline"
               >
                 /admin/videos
-              </button>{' '}
-              para subir el primero.
+              </Link>{' '}
+              to upload your first video.
             </div>
           )}
 
-          {/* Lista cronológica de pausas */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-slate-100 pb-3">
               <h2 className="text-sm font-semibold text-slate-950">
-                Pausas registradas
+                Saved pauses
               </h2>
               <span className="font-mono text-xs tabular-nums text-slate-500">
                 {checkpoints.length}
@@ -612,7 +633,7 @@ export function ActivityBuilderPage({
 
             {checkpoints.length === 0 ? (
               <p className="py-4 text-sm text-slate-500">
-                Todavía no hay pausas. Reproduce el video y pulsa «Agregar pausa» en el segundo deseado.
+                No pauses yet. Play the video and click &ldquo;Add pause&rdquo; at the exact second you want.
               </p>
             ) : (
               <ul className="flex flex-col divide-y divide-slate-100">
@@ -637,10 +658,10 @@ export function ActivityBuilderPage({
                           {formatTimestamp(cp.timestamp_seconds)}
                         </span>
                         <span className="truncate text-sm font-medium text-slate-900">
-                          {cp.questions[0]?.prompt.trim() || `Pausa ${idx + 1} sin enunciado`}
+                          {cp.questions[0]?.prompt.trim() || `Pause ${idx + 1} (no prompt yet)`}
                         </span>
                         <span className="hidden text-xs text-slate-500 sm:inline whitespace-nowrap shrink-0">
-                          {cp.questions.length} preg.
+                          {cp.questions.length} q.
                         </span>
                       </button>
 
@@ -651,7 +672,7 @@ export function ActivityBuilderPage({
                           max={Math.round(selectedVideo?.duration_seconds || 3600)}
                           value={Math.round(cp.timestamp_seconds)}
                           onChange={(e) => handleTimestampChange(cp.id, e.target.value)}
-                          aria-label={`Segundo de pausa ${idx + 1}`}
+                          aria-label={`Timestamp in seconds for pause ${idx + 1}`}
                           className="h-8 w-16 rounded-md border border-slate-300 bg-white px-2 font-mono text-xs tabular-nums text-slate-900"
                         />
                         <button
@@ -665,16 +686,16 @@ export function ActivityBuilderPage({
                             });
                           }}
                           className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
-                          title="Probar overlay con blur"
+                          title="Preview blurred overlay"
                         >
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          Probar
+                          Preview
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteCheckpoint(cp.id)}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-red-300 hover:text-red-700"
-                          aria-label={`Eliminar pausa ${idx + 1}`}
+                          aria-label={`Delete pause ${idx + 1}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -687,35 +708,33 @@ export function ActivityBuilderPage({
           </div>
         </section>
 
-        {/* Columna derecha: metadatos + editor dinámico de pregunta */}
         <aside className="flex flex-col gap-6 lg:col-span-5">
-          {/* Datos de la actividad */}
           <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="border-b border-slate-100 pb-2.5 text-sm font-semibold text-slate-950">
-              Datos de la actividad
+              Activity details
             </h2>
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="act-title" className="text-xs font-semibold text-slate-700">
-                Título
+                Title
               </label>
               <input
                 id="act-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ej. Pedir en una cafetería de Madrid"
+                placeholder="e.g. Making Polite Requests at a Café"
                 className="min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="act-slug" className="text-xs font-semibold text-slate-700">
-                Ruta pública (slug)
+                Public route (slug)
               </label>
               <div className="flex items-center overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20">
                 <span className="border-r border-slate-200 bg-slate-50 px-2.5 py-2 font-mono text-xs text-slate-500">
-                  /actividad/
+                  /activity/
                 </span>
                 <input
                   id="act-slug"
@@ -733,7 +752,7 @@ export function ActivityBuilderPage({
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="act-lang" className="text-xs font-semibold text-slate-700">
-                  Idioma
+                  Subject
                 </label>
                 <input
                   id="act-lang"
@@ -745,7 +764,7 @@ export function ActivityBuilderPage({
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="act-level" className="text-xs font-semibold text-slate-700">
-                  Nivel
+                  Level
                 </label>
                 <input
                   id="act-level"
@@ -759,14 +778,14 @@ export function ActivityBuilderPage({
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="act-desc" className="text-xs font-semibold text-slate-700">
-                Instrucción o resumen breve
+                Short summary or instructions
               </label>
               <textarea
                 id="act-desc"
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Qué practicará el estudiante durante el video."
+                placeholder="What students will practice during the video."
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
               />
             </div>
@@ -778,17 +797,16 @@ export function ActivityBuilderPage({
                 onChange={(e) => setIsPublished(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 accent-teal-700"
               />
-              Publicar actividad en el catálogo y permitir acceso por enlace
+              Publish in the public catalog and allow direct link access
             </label>
           </section>
 
-          {/* Editor de pregunta del checkpoint seleccionado */}
           <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <h2 className="text-sm font-semibold text-slate-950">
                 {selectedCheckpoint
-                  ? `Pregunta · Pausa ${formatTimestamp(selectedCheckpoint.timestamp_seconds)}`
-                  : 'Editor de pregunta'}
+                  ? `Question · Pause ${formatTimestamp(selectedCheckpoint.timestamp_seconds)}`
+                  : 'Question editor'}
               </h2>
               {selectedCheckpoint && (
                 <button
@@ -797,14 +815,14 @@ export function ActivityBuilderPage({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:text-teal-950 whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Otra pregunta
+                  Add question
                 </button>
               )}
             </div>
 
             {!selectedCheckpoint || !activeQuestion ? (
               <p className="py-4 text-sm text-slate-500">
-                Selecciona una pausa de la lista o agrega una nueva desde el reproductor.
+                Select a pause from the list or add a new one from the player.
               </p>
             ) : (
               <div className="flex flex-col gap-4">
@@ -822,7 +840,7 @@ export function ActivityBuilderPage({
                               : 'text-slate-600 hover:text-slate-950'
                           }`}
                         >
-                          P{idx + 1}
+                          Q{idx + 1}
                         </button>
                       ))}
                     </div>
@@ -831,15 +849,14 @@ export function ActivityBuilderPage({
                       onClick={handleDeleteActiveQuestion}
                       className="text-xs font-medium text-red-700 hover:underline"
                     >
-                      Quitar pregunta
+                      Remove question
                     </button>
                   </div>
                 )}
 
-                {/* Selector de tipo de pregunta */}
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold text-slate-700">
-                    Tipo de pregunta
+                    Question type
                   </span>
                   <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
                     {(['true_false', 'single_choice', 'multiple_choice'] as QuestionType[]).map(
@@ -861,13 +878,12 @@ export function ActivityBuilderPage({
                   </div>
                 </div>
 
-                {/* Enunciado */}
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="q-prompt"
                     className="text-xs font-semibold text-slate-700"
                   >
-                    Enunciado
+                    Prompt
                   </label>
                   <textarea
                     id="q-prompt"
@@ -876,18 +892,17 @@ export function ActivityBuilderPage({
                     onChange={(e) =>
                       updateActiveQuestion((q) => ({ ...q, prompt: e.target.value }))
                     }
-                    placeholder="Escribe la pregunta que verá el estudiante al pausar el video."
+                    placeholder="Write the question students will see when the video pauses."
                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
                   />
                 </div>
 
-                {/* Opciones y respuesta(s) correcta(s) */}
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-700">
                       {activeQuestion.question_type === 'multiple_choice'
-                        ? 'Opciones (marca las correctas)'
-                        : 'Opciones (marca la correcta)'}
+                        ? 'Options (check all correct)'
+                        : 'Options (mark the correct one)'}
                     </span>
                     {activeQuestion.question_type !== 'true_false' && (
                       <button
@@ -895,7 +910,7 @@ export function ActivityBuilderPage({
                         onClick={handleAddOption}
                         className="text-xs font-semibold text-teal-800 hover:underline"
                       >
-                        + Añadir opción
+                        + Add option
                       </button>
                     )}
                   </div>
@@ -936,7 +951,7 @@ export function ActivityBuilderPage({
                             name={`correct-${activeQuestion.id}`}
                             checked={isChecked}
                             onChange={toggleCorrect}
-                            aria-label={`Marcar "${option.label}" como correcta`}
+                            aria-label={`Mark "${option.label}" as correct`}
                             className="h-4 w-4 shrink-0 accent-teal-700"
                           />
                           <input
@@ -961,7 +976,7 @@ export function ActivityBuilderPage({
                                 type="button"
                                 onClick={() => handleRemoveOption(option.id)}
                                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
-                                aria-label="Eliminar opción"
+                                aria-label="Remove option"
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -972,13 +987,12 @@ export function ActivityBuilderPage({
                   </div>
                 </div>
 
-                {/* Explicación opcional */}
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="q-explanation"
                     className="text-xs font-semibold text-slate-700"
                   >
-                    Explicación al estudiante (opcional)
+                    Student explanation (optional)
                   </label>
                   <textarea
                     id="q-explanation"
@@ -990,7 +1004,7 @@ export function ActivityBuilderPage({
                         explanation: e.target.value,
                       }))
                     }
-                    placeholder="Feedback breve que aparece tras comprobar la respuesta."
+                    placeholder="Short feedback shown after checking the answer."
                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
                   />
                 </div>

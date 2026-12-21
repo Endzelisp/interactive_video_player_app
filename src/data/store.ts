@@ -9,7 +9,7 @@ import type {
 } from '../types/database';
 import { generateId, slugify } from '../utils/media';
 
-const STORAGE_KEY = 'linguaframe_mvp_db_v1';
+const STORAGE_KEY = 'linguaframe_mvp_db_v2';
 
 // En esta fase de prototipo local, los archivos de video locales seleccionados
 // en /admin/videos se mantienen como objectURL de sesión para reproducirse en <video>
@@ -119,7 +119,7 @@ export function ensureUniqueSlug(
   desiredSlug: string,
   excludeActivityId?: string,
 ): string {
-  const base = slugify(desiredSlug) || `actividad-${Date.now().toString(36)}`;
+  const base = slugify(desiredSlug) || `activity-${Date.now().toString(36)}`;
   const taken = new Set(
     db.activities.filter((a) => a.id !== excludeActivityId).map((a) => a.slug),
   );
@@ -274,7 +274,7 @@ export function deleteVideoFromCatalog(
   if (usage > 0) {
     return {
       ok: false,
-      reason: `Este video está vinculado a ${usage} actividad${usage === 1 ? '' : 'es'}. Elimina o reasigna esas actividades primero.`,
+      reason: `This video is linked to ${usage} activit${usage === 1 ? 'y' : 'ies'}. Remove or reassign those activities first.`,
     };
   }
   const existingBlob = sessionBlobUrls.get(videoId);

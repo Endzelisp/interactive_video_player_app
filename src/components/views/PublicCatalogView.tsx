@@ -1,19 +1,18 @@
+'use client';
+
+import Link from 'next/link';
 import { ArrowRight, Play } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { SeedPayload } from '../data/seed';
+import { useDatabase } from '@/components/providers/DatabaseProvider';
 import {
   getActivityCheckpointCount,
   getActivityQuestionCount,
-} from '../data/store';
-import { formatTimestamp } from '../utils/media';
+} from '@/data/store';
+import { formatTimestamp } from '@/utils/media';
 
-interface PublicCatalogPageProps {
-  db: SeedPayload;
-  onNavigate: (path: string) => void;
-}
-
-export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
-  const [selectedLanguage, setSelectedLanguage] = useState<string>('Todos');
+export function PublicCatalogView() {
+  const { db } = useDatabase();
+  const [selectedLevel, setSelectedLevel] = useState<string>('All levels');
 
   const publishedBundles = useMemo(() => {
     return db.activities
@@ -32,65 +31,62 @@ export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
   }, [db]);
 
-  const languages = useMemo(() => {
+  const levels = useMemo(() => {
     const set = new Set<string>();
     publishedBundles.forEach(({ activity, video }) => {
-      const lang = activity.language || video.language;
-      if (lang) set.add(lang);
+      const lvl = activity.level || video.level;
+      if (lvl) set.add(lvl);
     });
-    return ['Todos', ...Array.from(set)];
+    return ['All levels', ...Array.from(set).sort()];
   }, [publishedBundles]);
 
   const visibleBundles =
-    selectedLanguage === 'Todos'
+    selectedLevel === 'All levels'
       ? publishedBundles
       : publishedBundles.filter(
-          (b) => (b.activity.language || b.video.language) === selectedLanguage,
+          (b) => (b.activity.level || b.video.level) === selectedLevel,
         );
 
   const featured = publishedBundles[0];
 
   return (
     <main className="mx-auto max-w-6xl px-6 py-12 sm:py-16">
-      {/* Hero editorial 2 columnas */}
+      {/* 2-column editorial hero */}
       <section className="grid grid-cols-1 items-stretch gap-10 border-b border-slate-200 pb-14 lg:grid-cols-12">
         <div className="flex flex-col justify-center gap-6 lg:col-span-6">
           <p className="text-xs font-medium text-teal-800">
-            Video interactivo para enseñanza de idiomas
+            Interactive video for English classes
           </p>
           <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight text-slate-950 sm:text-5xl">
-            Escucha real, pausas exactas y práctica autónoma.
+            Real listening, exact pauses, and guided practice.
           </h1>
           <p className="max-w-xl text-base leading-relaxed text-slate-600">
-            Abre cualquiera de las actividades publicadas para practicar comprensión auditiva con preguntas integradas directamente sobre el video, o gestiona tu biblioteca reutilizable desde el panel docente.
+            Open any published activity to practice listening comprehension with questions built right into the video, or manage your reusable library from the teacher panel.
           </p>
           <div className="flex flex-wrap items-center gap-4 pt-1">
             {featured && (
-              <button
-                type="button"
-                onClick={() => onNavigate(`/actividad/${featured.activity.slug}`)}
+              <Link
+                href={`/activity/${featured.activity.slug}`}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 whitespace-nowrap shrink-0"
               >
                 <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-                Probar actividad destacada
-              </button>
+                Try featured activity
+              </Link>
             )}
-            <button
-              type="button"
-              onClick={() => onNavigate('/admin')}
+            <Link
+              href="/admin"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
-              Ir al panel docente
+              Open teacher panel
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Link>
           </div>
         </div>
 
         <div className="lg:col-span-6">
           {featured ? (
-            <button
-              type="button"
-              onClick={() => onNavigate(`/actividad/${featured.activity.slug}`)}
+            <Link
+              href={`/activity/${featured.activity.slug}`}
               className="group relative block h-full min-h-[280px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               {featured.video.thumbnail_url ? (
@@ -113,7 +109,7 @@ export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
                     featured.activity.language || featured.video.language,
                     featured.activity.level || featured.video.level,
                     formatTimestamp(featured.video.duration_seconds),
-                    `${featured.checkpointCount} pausas`,
+                    `${featured.checkpointCount} pause${featured.checkpointCount === 1 ? '' : 's'}`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -122,47 +118,47 @@ export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
                   {featured.activity.title}
                 </h2>
               </div>
-            </button>
+            </Link>
           ) : (
             <div className="flex h-full min-h-[280px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-              Aún no hay actividades publicadas. Crea una desde el panel docente.
+              No published activities yet. Create one from the teacher panel.
             </div>
           )}
         </div>
       </section>
 
-      {/* Catálogo público de actividades */}
+      {/* Public catalog */}
       <section className="pt-12">
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="font-display text-2xl font-semibold text-slate-950 sm:text-3xl">
-              Actividades disponibles
+              Available activities
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Cada enlace público abre directamente el reproductor interactivo sin requerir registro.
+              Every public link opens directly in the interactive player with no student login required.
             </p>
           </div>
 
-          {languages.length > 2 && (
+          {levels.length > 2 && (
             <div
               className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 p-1"
               role="tablist"
-              aria-label="Filtrar por idioma"
+              aria-label="Filter by CEFR level"
             >
-              {languages.map((lang) => (
+              {levels.map((lvl) => (
                 <button
-                  key={lang}
+                  key={lvl}
                   type="button"
                   role="tab"
-                  aria-selected={selectedLanguage === lang}
-                  onClick={() => setSelectedLanguage(lang)}
+                  aria-selected={selectedLevel === lvl}
+                  onClick={() => setSelectedLevel(lvl)}
                   className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    selectedLanguage === lang
+                    selectedLevel === lvl
                       ? 'bg-white text-slate-950 shadow-sm'
                       : 'text-slate-600 hover:text-slate-950'
                   }`}
                 >
-                  {lang}
+                  {lvl}
                 </button>
               ))}
             </div>
@@ -172,7 +168,7 @@ export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
         {visibleBundles.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
             <p className="text-sm text-slate-600">
-              No hay actividades publicadas para este idioma.
+              No published activities match this level.
             </p>
           </div>
         ) : (
@@ -182,9 +178,8 @@ export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
                 key={activity.id}
                 className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-slate-300"
               >
-                <button
-                  type="button"
-                  onClick={() => onNavigate(`/actividad/${activity.slug}`)}
+                <Link
+                  href={`/activity/${activity.slug}`}
                   className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                 >
                   {video.thumbnail_url ? (
@@ -199,13 +194,13 @@ export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
                       {video.title}
                     </div>
                   )}
-                </button>
+                </Link>
 
                 <div className="flex flex-1 flex-col gap-3 p-5">
                   <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                    <span>{activity.language || video.language || 'Idioma general'}</span>
+                    <span>{activity.language || video.language || 'English'}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{activity.level || video.level || 'Todos los niveles'}</span>
+                    <span>{activity.level || video.level || 'All levels'}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">
                       {formatTimestamp(video.duration_seconds)}
@@ -224,17 +219,16 @@ export function PublicCatalogPage({ db, onNavigate }: PublicCatalogPageProps) {
 
                   <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
                     <span className="text-xs tabular-nums text-slate-500">
-                      {checkpointCount} pausa{checkpointCount === 1 ? '' : 's'} · {questionCount}{' '}
-                      pregunta{questionCount === 1 ? '' : 's'}
+                      {checkpointCount} pause{checkpointCount === 1 ? '' : 's'} · {questionCount}{' '}
+                      question{questionCount === 1 ? '' : 's'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(`/actividad/${activity.slug}`)}
+                    <Link
+                      href={`/activity/${activity.slug}`}
                       className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-teal-800 transition-colors hover:text-teal-950 whitespace-nowrap shrink-0"
                     >
-                      Practicar
+                      Practice
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </article>

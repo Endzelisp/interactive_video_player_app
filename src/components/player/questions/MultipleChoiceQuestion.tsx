@@ -1,3 +1,5 @@
+'use client';
+
 import { Check, X } from 'lucide-react';
 import type { QuestionOption } from '../../../types/database';
 
@@ -24,7 +26,7 @@ export function MultipleChoiceQuestion({
   return (
     <div className="flex flex-col gap-2.5" role="group">
       <p className="text-xs text-slate-500">
-        Selecciona todas las opciones correctas.
+        Select all correct options.
       </p>
       {options.map((option) => {
         const isSelected = selectedSet.has(option.id);
@@ -75,17 +77,17 @@ export function MultipleChoiceQuestion({
 
             {isCorrectPick && (
               <span className="text-xs font-medium text-emerald-700 whitespace-nowrap shrink-0">
-                Correcta
+                Correct
               </span>
             )}
             {isMissedPick && (
               <span className="text-xs font-medium text-amber-800 whitespace-nowrap shrink-0">
-                También correcta
+                Also correct
               </span>
             )}
             {isWrongPick && (
               <span className="text-xs font-medium text-red-700 whitespace-nowrap shrink-0">
-                No corresponde
+                Not correct
               </span>
             )}
           </button>

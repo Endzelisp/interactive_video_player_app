@@ -1,3 +1,5 @@
+'use client';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -327,8 +329,8 @@ export function InteractiveVideoPlayer({
                 <p className="truncate text-sm font-medium text-white/95">{video.title}</p>
                 <p className="truncate text-xs text-white/75">
                   {videoFailed
-                    ? 'No se pudo cargar el archivo remoto; reproduciendo escena de referencia.'
-                    : 'Escena interactiva de referencia · sube un MP4 en /admin/videos para probar el stream directo.'}
+                    ? 'Could not load remote video file; playing reference scene instead.'
+                    : 'Reference scene preview · upload an MP4 in /admin/videos to test direct video playback.'}
                 </p>
               </div>
             </div>
@@ -352,7 +354,7 @@ export function InteractiveVideoPlayer({
         <div
           ref={progressBarRef}
           role="slider"
-          aria-label="Línea de tiempo del video"
+          aria-label="Video timeline"
           aria-valuemin={0}
           aria-valuemax={Math.round(duration)}
           aria-valuenow={Math.round(currentTime)}
@@ -386,8 +388,8 @@ export function InteractiveVideoPlayer({
               <button
                 key={cp.id}
                 type="button"
-                title={`Pausa ${idx + 1} · ${formatTimestamp(cp.timestamp_seconds)}`}
-                aria-label={`Ir a pausa ${idx + 1} en ${formatTimestamp(cp.timestamp_seconds)}`}
+                title={`Pause ${idx + 1} · ${formatTimestamp(cp.timestamp_seconds)}`}
+                aria-label={`Jump to pause ${idx + 1} at ${formatTimestamp(cp.timestamp_seconds)}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   seekTo(cp.timestamp_seconds, cp);
@@ -412,7 +414,7 @@ export function InteractiveVideoPlayer({
               onClick={() => (isPlaying ? pauseAll() : playAll())}
               disabled={Boolean(activeCheckpoint)}
               className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:bg-slate-300 disabled:text-slate-600"
-              aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+              aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
                 <Pause className="h-4 w-4" aria-hidden="true" />
@@ -425,7 +427,7 @@ export function InteractiveVideoPlayer({
               type="button"
               onClick={() => seekTo(currentTime - stepSeconds, null)}
               className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
-              aria-label={`Retroceder ${stepSeconds} segundos`}
+              aria-label={`Rewind ${stepSeconds} seconds`}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               -{stepSeconds}s
@@ -435,7 +437,7 @@ export function InteractiveVideoPlayer({
               type="button"
               onClick={() => seekTo(currentTime + stepSeconds, null)}
               className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
-              aria-label={`Avanzar ${stepSeconds} segundos`}
+              aria-label={`Forward ${stepSeconds} seconds`}
             >
               <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
               +{stepSeconds}s
@@ -453,7 +455,7 @@ export function InteractiveVideoPlayer({
                 type="button"
                 onClick={() => setIsMuted((m) => !m)}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50"
-                aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
               >
                 {isMuted ? (
                   <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -467,7 +469,7 @@ export function InteractiveVideoPlayer({
               type="button"
               onClick={() => setSpeedIndex((i) => (i + 1) % SPEED_OPTIONS.length)}
               className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs font-medium tabular-nums text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
-              aria-label="Cambiar velocidad de reproducción"
+              aria-label="Change playback speed"
             >
               {playbackRate}×
             </button>
@@ -478,7 +480,7 @@ export function InteractiveVideoPlayer({
                 onClick={handleReset}
                 className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
               >
-                Reiniciar
+                Reset
               </button>
             )}
           </div>

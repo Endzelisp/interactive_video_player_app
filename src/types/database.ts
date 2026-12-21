@@ -99,12 +99,12 @@ export interface DatabaseSchema {
 }
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
-  true_false: 'Verdadero / Falso',
-  single_choice: 'Selección simple',
-  multiple_choice: 'Selección múltiple',
+  true_false: 'True / False',
+  single_choice: 'Single choice',
+  multiple_choice: 'Multiple choice',
 };
 
 export const TRUE_FALSE_OPTIONS: QuestionOption[] = [
-  { id: 'true', label: 'Verdadero' },
-  { id: 'false', label: 'Falso' },
+  { id: 'true', label: 'True' },
+  { id: 'false', label: 'False' },
 ];
