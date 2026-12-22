@@ -14,10 +14,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
-import {
-  getActivityCheckpointCount,
-  getActivityQuestionCount,
-} from '@/data/store';
 import { formatTimestamp } from '@/utils/media';
 
 export function AdminActivitiesView() {
@@ -147,12 +143,11 @@ export function AdminActivitiesView() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-app-line/[0.08] bg-app-bg/60 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-app-ink/50">
-                  <th className="px-5 py-3.5">Activity &amp; shareable route</th>
-                  <th className="px-5 py-3.5">Source video (ImageKit)</th>
-                  <th className="px-5 py-3.5">Pauses</th>
+                  <th className="px-5 py-3.5">Activity</th>
+                  <th className="px-5 py-3.5">Video</th>
                   <th className="px-5 py-3.5">Status</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
@@ -160,8 +155,6 @@ export function AdminActivitiesView() {
               <tbody className="divide-y divide-app-line/[0.08]">
                 {filtered.map((activity) => {
                   const video = db.videos.find((v) => v.id === activity.video_id);
-                  const cpCount = getActivityCheckpointCount(db, activity.id);
-                  const qCount = getActivityQuestionCount(db, activity.id);
                   const isCopied = copiedId === activity.id;
                   const confirming = confirmDeleteId === activity.id;
 
@@ -169,9 +162,6 @@ export function AdminActivitiesView() {
                     <tr key={activity.id} className="align-middle transition-colors hover:bg-app-line/[0.03]">
                       <td className="px-5 py-4">
                         <p className="font-semibold text-app-heading">{activity.title}</p>
-                        <p className="mt-0.5 font-mono text-xs text-app-ink/50">
-                          /activity/{activity.slug}
-                        </p>
                       </td>
 
                       <td className="px-5 py-4">
@@ -183,10 +173,6 @@ export function AdminActivitiesView() {
                             {formatTimestamp(video.duration_seconds)}
                           </p>
                         )}
-                      </td>
-
-                      <td className="px-5 py-4 font-mono text-xs tabular-nums text-app-ink/70">
-                        {cpCount} · {qCount} q.
                       </td>
 
                       <td className="px-5 py-4">
