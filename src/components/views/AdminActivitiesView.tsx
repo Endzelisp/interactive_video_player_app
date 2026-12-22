@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
-import { formatTimestamp } from '@/utils/media';
+import { DurationLabel } from '@/components/ui/DurationLabel';
 
 export function AdminActivitiesView() {
   const { db, isLoading, dbError, togglePublished, deleteActivity } = useDatabase();
@@ -176,8 +176,8 @@ export function AdminActivitiesView() {
                         )}
                       </td>
 
-                      <td className="px-5 py-4 font-mono text-xs tabular-nums text-app-ink/70 whitespace-nowrap">
-                        {video ? formatTimestamp(video.duration_seconds) : '—'}
+                      <td className="px-5 py-4 font-mono text-xs text-app-ink/70 whitespace-nowrap">
+                        {video ? <DurationLabel seconds={video.duration_seconds} /> : '—'}
                       </td>
 
                       <td className="px-5 py-4">

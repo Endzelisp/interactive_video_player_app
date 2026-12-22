@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { ArrowRight, Film } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
-import { formatTimestamp, resolveVideoThumbnailUrl } from '@/utils/media';
+import { DurationLabel } from '@/components/ui/DurationLabel';
+import { resolveVideoThumbnailUrl } from '@/utils/media';
 
 const CEFR_ORDER = ['A1', 'A1+', 'A2', 'A2+', 'B1', 'B1+', 'B2', 'B2+', 'C1', 'C2'];
 
@@ -158,10 +159,7 @@ export function PublicCatalogView() {
                       {activity.level || video.level || 'All levels'}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">
-                      {formatTimestamp(video.duration_seconds)}{' '}
-                      <span className="normal-case">min</span>
-                    </span>
+                    <DurationLabel seconds={video.duration_seconds} />
                   </div>
 
                   <h3 className="font-display text-lg font-semibold leading-snug tracking-[-0.02em] text-app-heading">

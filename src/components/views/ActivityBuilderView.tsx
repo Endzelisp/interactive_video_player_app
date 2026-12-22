@@ -24,6 +24,7 @@ import {
   type QuestionOption,
   type QuestionType,
 } from '@/types/database';
+import { formatDurationLabel } from '@/components/ui/DurationLabel';
 import { formatTimestamp, generateId, slugify } from '@/utils/media';
 import { InteractiveVideoPlayer } from '@/components/player/InteractiveVideoPlayer';
 
@@ -631,7 +632,7 @@ export function ActivityBuilderView({
               >
                 {db.videos.map((v) => (
                   <option key={v.id} value={v.id} className="bg-app-surface text-app-ink">
-                    {v.title} ({formatTimestamp(v.duration_seconds)})
+                    {v.title} ({formatDurationLabel(v.duration_seconds)})
                   </option>
                 ))}
               </select>

@@ -18,8 +18,8 @@ import {
   getVideoUsageCount,
   hasSessionBlobVideo,
 } from '@/data/store';
+import { DurationLabel } from '@/components/ui/DurationLabel';
 import {
-  formatTimestamp,
   generateId,
   getImageKitThumbnailUrl,
   isDemoPlaceholderUrl,
@@ -651,15 +651,24 @@ export function VideoCatalogView() {
                     <h2 className="truncate font-display text-base font-semibold text-app-heading">
                       {video.title}
                     </h2>
-                    <p className="font-mono text-[11px] tabular-nums text-app-ink/60">
-                      {[
-                        video.language,
-                        video.level,
-                        formatTimestamp(video.duration_seconds),
-                        `Used in ${usage} activit${usage === 1 ? 'y' : 'ies'}`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11px] text-app-ink/60">
+                      {video.language && (
+                        <>
+                          <span>{video.language}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
+                      {video.level && (
+                        <>
+                          <span>{video.level}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
+                      <DurationLabel seconds={video.duration_seconds} />
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Used in {usage} activit{usage === 1 ? 'y' : 'ies'}
+                      </span>
                     </p>
                   </div>
 
@@ -794,9 +803,12 @@ export function VideoCatalogView() {
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span>
                             Ready
-                            {detectedDuration
-                              ? ` · ${formatTimestamp(detectedDuration)}`
-                              : ''}
+                            {detectedDuration ? (
+                              <>
+                                {' · '}
+                                <DurationLabel seconds={detectedDuration} />
+                              </>
+                            ) : null}
                             {' · '}
                             {formatFileSize(selectedFile.size)}
                           </span>

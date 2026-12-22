@@ -5,8 +5,8 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Circle, ListChecks, Pencil, PlayCircle } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
 import { buildActivityBundle } from '@/data/store';
+import { DurationLabel } from '@/components/ui/DurationLabel';
 import { QUESTION_TYPE_LABELS } from '@/types/database';
-import { formatTimestamp } from '@/utils/media';
 import { InteractiveVideoPlayer } from '@/components/player/InteractiveVideoPlayer';
 
 interface StudentActivityViewProps {
@@ -99,9 +99,7 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
           <span aria-hidden="true">·</span>
           <span>{activity.level || video.level || 'Open practice'}</span>
           <span aria-hidden="true">·</span>
-          <span className="tabular-nums">
-            {formatTimestamp(video.duration_seconds)}
-          </span>
+          <DurationLabel seconds={video.duration_seconds} />
           {!activity.is_published && (
             <>
               <span aria-hidden="true">·</span>
