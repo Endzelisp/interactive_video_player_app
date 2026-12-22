@@ -143,11 +143,12 @@ export function AdminActivitiesView() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-app-line/[0.08] bg-app-bg/60 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-app-ink/50">
                   <th className="px-5 py-3.5">Activity</th>
-                  <th className="px-5 py-3.5">Video</th>
+                  <th className="px-5 py-3.5">Level</th>
+                  <th className="px-5 py-3.5">Video duration</th>
                   <th className="px-5 py-3.5">Status</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
@@ -155,6 +156,7 @@ export function AdminActivitiesView() {
               <tbody className="divide-y divide-app-line/[0.08]">
                 {filtered.map((activity) => {
                   const video = db.videos.find((v) => v.id === activity.video_id);
+                  const level = (activity.level || video?.level)?.trim();
                   const isCopied = copiedId === activity.id;
                   const confirming = confirmDeleteId === activity.id;
 
@@ -164,15 +166,18 @@ export function AdminActivitiesView() {
                         <p className="font-semibold text-app-heading">{activity.title}</p>
                       </td>
 
-                      <td className="px-5 py-4">
-                        <p className="font-medium text-app-ink/85">
-                          {video ? video.title : 'Deleted video'}
-                        </p>
-                        {video && (
-                          <p className="mt-0.5 font-mono text-xs tabular-nums text-app-ink/50">
-                            {formatTimestamp(video.duration_seconds)}
-                          </p>
+                      <td className="px-5 py-4 font-mono text-xs font-bold uppercase tracking-[0.06em] text-app-ink/75 whitespace-nowrap">
+                        {level ? (
+                          <span className="inline-flex items-center rounded-[4px] border border-app-line/[0.12] bg-app-bg px-2 py-0.5">
+                            {level}
+                          </span>
+                        ) : (
+                          <span className="text-app-ink/40">—</span>
                         )}
+                      </td>
+
+                      <td className="px-5 py-4 font-mono text-xs tabular-nums text-app-ink/70 whitespace-nowrap">
+                        {video ? formatTimestamp(video.duration_seconds) : '—'}
                       </td>
 
                       <td className="px-5 py-4">
