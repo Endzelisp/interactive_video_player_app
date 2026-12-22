@@ -610,7 +610,7 @@ export function ActivityBuilderView({
                 htmlFor="video-select"
                 className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-app-ink/70"
               >
-                Source video from library (ImageKit)
+                Source video from library
               </label>
               <select
                 id="video-select"
@@ -674,12 +674,12 @@ export function ActivityBuilderView({
             </>
           ) : (
             <div className="rounded-xl border border-dashed border-app-line/[0.18] bg-app-surface p-10 text-center font-mono text-xs leading-relaxed text-app-ink/55">
-              No videos in your library yet. Visit{' '}
+              No videos in your library yet. Visit the{' '}
               <Link
                 href="/admin/videos"
                 className="font-bold text-app-accent-text underline underline-offset-4"
               >
-                /admin/videos
+                video library
               </Link>{' '}
               to upload your first video.
             </div>
