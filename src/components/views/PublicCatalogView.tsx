@@ -1,18 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Film } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
 import {
   getActivityCheckpointCount,
   getActivityQuestionCount,
 } from '@/data/store';
-import { formatTimestamp } from '@/utils/media';
+import { formatTimestamp, resolveVideoThumbnailUrl } from '@/utils/media';
 
 export function PublicCatalogView() {
   const { db, isLoading } = useDatabase();
   const [selectedLevel, setSelectedLevel] = useState<string>('All levels');
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   const publishedBundles = useMemo(() => {
     return db.activities
@@ -109,7 +110,15 @@ export function PublicCatalogView() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {visibleBundles.map(({ activity, video, checkpointCount, questionCount }) => (
+            {visibleBundles.map(({ activity, video, checkpointCount, questionCount }) => {
+              const resolvedThumb = resolveVideoThumbnailUrl(
+                video.thumbnail_url,
+                video.video_url,
+                video.duration_seconds,
+              );
+              const showThumbImg = Boolean(resolvedThumb) && !failedThumbIds[video.id];
+
+              return (
               <article
                 key={activity.id}
                 className="group flex flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#1E1E22] transition-colors hover:border-[#FF5C35]/50"
@@ -118,23 +127,25 @@ export function PublicCatalogView() {
                   href={`/activity/${activity.slug}`}
                   className="relative aspect-[4/3] w-full overflow-hidden bg-[#141416] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
                 >
-                  {video.thumbnail_url ? (
+                  {showThumbImg ? (
                     <img
-                      src={video.thumbnail_url}
+                      src={resolvedThumb!}
                       alt={activity.title}
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedThumbIds((prev) => ({ ...prev, [video.id]: true }))
+                      }
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
-                    <video
-                      src={video.video_url}
-                      muted
-                      playsInline
-                      preload="metadata"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#232329] to-[#141416] px-4 text-center text-[#F4F4F6]/45">
+                      <Film className="h-6 w-6 text-[#FF5C35]/70" aria-hidden="true" />
+                      <span className="font-mono text-[10px] uppercase tracking-[0.12em]">
+                        Video activity
+                      </span>
+                    </div>
                   )}
                 </Link>
 
@@ -176,7 +187,8 @@ export function PublicCatalogView() {
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

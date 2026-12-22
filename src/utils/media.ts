@@ -106,6 +106,49 @@ export function isDemoPlaceholderUrl(videoUrl: string): boolean {
   return videoUrl.startsWith('https://ik.imagekit.io/linguaframe-demo/');
 }
 
+export function getImageKitThumbnailUrl(
+  videoUrl: string | null | undefined,
+  durationSeconds?: number | null,
+): string | null {
+  if (!videoUrl) return null;
+  const trimmed = videoUrl.trim();
+  if (!trimmed || isDemoPlaceholderUrl(trimmed)) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:' || parsed.hostname.toLowerCase() !== 'ik.imagekit.io') {
+    return null;
+  }
+
+  const cleanPath = parsed.pathname.replace(/\/+$/, '');
+  if (!cleanPath || cleanPath === '/') return null;
+
+  const offsetSeconds =
+    typeof durationSeconds === 'number' && Number.isFinite(durationSeconds) && durationSeconds <= 2
+      ? 0
+      : 2;
+
+  const basePath = cleanPath.endsWith('/ik-thumbnail.jpg')
+    ? cleanPath
+    : `${cleanPath}/ik-thumbnail.jpg`;
+
+  return `${parsed.origin}${basePath}?tr=so-${offsetSeconds},w-640`;
+}
+
+export function resolveVideoThumbnailUrl(
+  thumbnailUrl: string | null | undefined,
+  videoUrl: string | null | undefined,
+  durationSeconds?: number | null,
+): string | null {
+  if (thumbnailUrl && thumbnailUrl.trim()) return thumbnailUrl.trim();
+  return getImageKitThumbnailUrl(videoUrl, durationSeconds);
+}
+
 export function readLocalVideoDuration(file: File): Promise<number> {
   return new Promise((resolve) => {
     const objectUrl = URL.createObjectURL(file);

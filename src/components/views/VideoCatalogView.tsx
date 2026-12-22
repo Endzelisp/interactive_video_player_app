@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  Film,
   Loader2,
   Plus,
   Trash2,
@@ -20,8 +21,10 @@ import {
 import {
   formatTimestamp,
   generateId,
+  getImageKitThumbnailUrl,
   isDemoPlaceholderUrl,
   readLocalVideoDuration,
+  resolveVideoThumbnailUrl,
   slugify,
 } from '@/utils/media';
 
@@ -125,6 +128,15 @@ export function VideoCatalogView() {
 
   const modalPanelRef = useRef<HTMLDivElement | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [videoToDelete, setVideoToDelete] = useState<{
+    id: string;
+    title: string;
+    videoUrl: string;
+    usageCount: number;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
+  const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
 
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -151,15 +163,20 @@ export function VideoCatalogView() {
   }, []);
 
   useEffect(() => {
-    if (!isUploadModalOpen) return;
+    const anyModalOpen = isUploadModalOpen || Boolean(videoToDelete);
+    if (!anyModalOpen) return;
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isUploading) {
+      if (event.key !== 'Escape') return;
+      if (isUploadModalOpen && !isUploading) {
         setIsUploadModalOpen(false);
         setError(null);
+      } else if (videoToDelete && !isDeleting) {
+        setVideoToDelete(null);
+        setDeleteModalError(null);
       }
     };
 
@@ -168,7 +185,7 @@ export function VideoCatalogView() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isUploadModalOpen, isUploading]);
+  }, [isUploadModalOpen, isUploading, videoToDelete, isDeleting]);
 
   const openUploadModal = () => {
     setError(null);
@@ -180,6 +197,23 @@ export function VideoCatalogView() {
     if (isUploading) return;
     setIsUploadModalOpen(false);
     setError(null);
+  };
+
+  const openDeleteModal = (video: {
+    id: string;
+    title: string;
+    videoUrl: string;
+    usageCount: number;
+  }) => {
+    setDeleteError(null);
+    setDeleteModalError(null);
+    setVideoToDelete(video);
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setVideoToDelete(null);
+    setDeleteModalError(null);
   };
 
   const clearSelectedFile = () => {
@@ -349,7 +383,7 @@ export function VideoCatalogView() {
           imagekit_path: payload.filePath || `/videos/english/${fileName}`,
           video_url: payload.url,
           duration_seconds: parsedDuration,
-          thumbnail_url: null,
+          thumbnail_url: getImageKitThumbnailUrl(payload.url, parsedDuration),
           language: 'English',
           level,
         });
@@ -436,15 +470,23 @@ export function VideoCatalogView() {
     }
   };
 
-  const handleDelete = async (videoId: string, videoUrl: string) => {
+  const handleConfirmDelete = async () => {
+    if (!videoToDelete || isDeleting) return;
     setDeleteError(null);
-    const result = await deleteVideo(videoId);
-    if (!result.ok) {
-      setDeleteError(result.error);
-      return;
-    }
-    if (videoUrl.startsWith('/api/videos/')) {
-      void fetch(videoUrl, { method: 'DELETE' }).catch(() => {});
+    setDeleteModalError(null);
+    setIsDeleting(true);
+    try {
+      const result = await deleteVideo(videoToDelete.id);
+      if (!result.ok) {
+        setDeleteModalError(result.error);
+        return;
+      }
+      if (videoToDelete.videoUrl.startsWith('/api/videos/')) {
+        void fetch(videoToDelete.videoUrl, { method: 'DELETE' }).catch(() => {});
+      }
+      setVideoToDelete(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -557,9 +599,17 @@ export function VideoCatalogView() {
             db.videos.map((video) => {
               const usage = getVideoUsageCount(db, video.id);
               const localActive = hasSessionBlobVideo(video.id);
-              const isRealPlayable =
+              const resolvedThumb = resolveVideoThumbnailUrl(
+                video.thumbnail_url,
+                video.video_url,
+                video.duration_seconds,
+              );
+              const showThumbImg = Boolean(resolvedThumb) && !failedThumbIds[video.id];
+              const isLocalPlayable =
                 localActive ||
-                (Boolean(video.video_url) && !isDemoPlaceholderUrl(video.video_url));
+                (Boolean(video.video_url) &&
+                  video.video_url.startsWith('/api/videos/') &&
+                  !isDemoPlaceholderUrl(video.video_url));
 
               return (
                 <article
@@ -567,35 +617,40 @@ export function VideoCatalogView() {
                   className="flex flex-col gap-4 p-4 transition-colors hover:bg-white/[0.02] sm:flex-row sm:items-center sm:p-5"
                 >
                   <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-white/[0.08] bg-[#141416] sm:w-48 sm:shrink-0">
-                    {video.thumbnail_url ? (
+                    {showThumbImg ? (
                       <img
-                        src={video.thumbnail_url}
+                        src={resolvedThumb!}
                         alt={video.title}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedThumbIds((prev) => ({ ...prev, [video.id]: true }))
+                        }
                         className="h-full w-full object-cover"
                       />
-                    ) : isRealPlayable ? (
+                    ) : isLocalPlayable ? (
                       <video
-                        src={video.video_url}
+                        src={`${video.video_url}#t=1`}
                         muted
                         playsInline
                         preload="metadata"
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1E1E22] to-[#141416] px-3 text-center font-mono text-[10px] uppercase tracking-[0.12em] text-[#F4F4F6]/50">
-                        ImageKit Video
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-[#232329] to-[#141416] px-3 text-center text-[#F4F4F6]/45">
+                        <Film className="h-5 w-5 text-[#FF5C35]/70" aria-hidden="true" />
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em]">
+                          Video preview
+                        </span>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <h2 className="truncate font-display text-base font-semibold text-white">
                       {video.title}
                     </h2>
-                    <p className="truncate font-mono text-xs text-[#F4F4F6]/45">
-                      {video.imagekit_path}
-                    </p>
                     <p className="font-mono text-[11px] tabular-nums text-[#F4F4F6]/60">
                       {[
                         video.language,
@@ -618,7 +673,14 @@ export function VideoCatalogView() {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => void handleDelete(video.id, video.video_url)}
+                      onClick={() =>
+                        openDeleteModal({
+                          id: video.id,
+                          title: video.title,
+                          videoUrl: video.video_url,
+                          usageCount: usage,
+                        })
+                      }
                       className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-[4px] border border-white/[0.1] bg-[#141416] text-[#F4F4F6]/50 transition-colors hover:border-red-500/40 hover:text-red-400"
                       aria-label={`Delete ${video.title}`}
                     >
@@ -853,6 +915,87 @@ export function VideoCatalogView() {
                     : 'Save to library'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+      {videoToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#141416]/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-video-modal-title"
+          onClick={closeDeleteModal}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-white/[0.1] bg-[#1E1E22] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3.5">
+              <h2
+                id="delete-video-modal-title"
+                className="font-display text-lg font-bold tracking-[-0.02em] text-white"
+              >
+                Delete video?
+              </h2>
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={isDeleting}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-white/[0.1] bg-[#141416] text-[#F4F4F6]/60 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Close modal"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-sm leading-relaxed text-[#F4F4F6]/75">
+              Are you sure you want to remove{' '}
+              <span className="font-semibold text-white">&ldquo;{videoToDelete.title}&rdquo;</span>{' '}
+              from your video library?
+            </p>
+
+            {videoToDelete.usageCount > 0 && (
+              <div
+                className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200"
+                role="note"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                <span>
+                  This video is currently used in {videoToDelete.usageCount} activit
+                  {videoToDelete.usageCount === 1 ? 'y' : 'ies'}. Reassign or delete those activities first if deletion is blocked.
+                </span>
+              </div>
+            )}
+
+            {deleteModalError && (
+              <div
+                className="mt-4 flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200"
+                role="alert"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+                <span>{deleteModalError}</span>
+              </div>
+            )}
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={isDeleting}
+                className="inline-flex min-h-[40px] items-center justify-center rounded-[4px] border border-white/[0.12] bg-[#141416] px-4 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F4F6] transition-colors hover:border-white/25 hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmDelete()}
+                disabled={isDeleting}
+                className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[4px] bg-red-600 px-4 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}
