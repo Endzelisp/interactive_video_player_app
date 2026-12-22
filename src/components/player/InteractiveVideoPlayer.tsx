@@ -2,17 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
+  Square,
+  Volume1,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import type { CheckpointWithQuestions, VideoRow } from '../../types/database';
 import { getPlayableVideoUrl, hasSessionBlobVideo } from '../../data/store';
-import { formatTimestamp, isDemoPlaceholderUrl } from '../../utils/media';
+import {
+  formatTimestamp,
+  isDemoPlaceholderUrl,
+  resolveVideoThumbnailUrl,
+} from '../../utils/media';
 import { CheckpointOverlay } from './CheckpointOverlay';
 
 interface InteractiveVideoPlayerProps {
@@ -46,19 +53,27 @@ export function InteractiveVideoPlayer({
 }: InteractiveVideoPlayerProps) {
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const prevTimeRef = useRef<number>(0);
+  const prevVolumeRef = useRef<number>(1);
   const completedRef = useRef<Set<string>>(new Set(completedIds));
   const dismissedRef = useRef<Set<string>>(new Set());
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(Math.max(1, video.duration_seconds || 60));
-  const [speedIndex, setSpeedIndex] = useState(1);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
+  const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState(false);
   const [activeCheckpoint, setActiveCheckpoint] = useState<CheckpointWithQuestions | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);
 
   const playableUrl = useMemo(() => getPlayableVideoUrl(video), [video]);
+  const posterUrl = useMemo(
+    () => resolveVideoThumbnailUrl(video.thumbnail_url, playableUrl, video.duration_seconds),
+    [video.thumbnail_url, playableUrl, video.duration_seconds],
+  );
   const isBlob = hasSessionBlobVideo(video.id);
   const useHtml5Video = Boolean(
     playableUrl && (isBlob || !isDemoPlaceholderUrl(playableUrl)) && !videoFailed,
@@ -72,11 +87,30 @@ export function InteractiveVideoPlayer({
     [checkpoints],
   );
 
-  const playbackRate = SPEED_OPTIONS[speedIndex];
-
   useEffect(() => {
     completedRef.current = new Set(completedIds);
   }, [completedIds]);
+
+  // Cerrar menú de velocidad al hacer clic fuera o pulsar Escape
+  useEffect(() => {
+    if (!isSpeedMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (speedMenuRef.current && !speedMenuRef.current.contains(event.target as Node)) {
+        setIsSpeedMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsSpeedMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSpeedMenuOpen]);
 
   // Reiniciar estado al cambiar de video
   useEffect(() => {
@@ -85,6 +119,7 @@ export function InteractiveVideoPlayer({
     setDuration(Math.max(1, video.duration_seconds || 60));
     setActiveCheckpoint(null);
     setVideoFailed(false);
+    setIsSpeedMenuOpen(false);
     prevTimeRef.current = 0;
     dismissedRef.current.clear();
   }, [video.id, video.duration_seconds]);
@@ -95,6 +130,14 @@ export function InteractiveVideoPlayer({
       videoElRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate, useHtml5Video]);
+
+  // Aplicar volumen y silencio al <video> HTML5
+  useEffect(() => {
+    if (videoElRef.current) {
+      videoElRef.current.volume = volume;
+      videoElRef.current.muted = isMuted;
+    }
+  }, [volume, isMuted, useHtml5Video]);
 
   const pauseAll = useCallback(() => {
     setIsPlaying(false);
@@ -258,26 +301,47 @@ export function InteractiveVideoPlayer({
     seekTo(ratio * duration, null);
   };
 
-  const handleReset = () => {
-    dismissedRef.current.clear();
-    completedRef.current.clear();
-    onResetProgress?.();
-    seekTo(0, null);
+  const handleStop = () => {
     pauseAll();
+    seekTo(0, null);
+  };
+
+  const handleVolumeChange = (nextVolume: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVolume));
+    setVolume(clamped);
+    if (clamped > 0) {
+      prevVolumeRef.current = clamped;
+      if (isMuted) setIsMuted(false);
+    } else if (!isMuted) {
+      setIsMuted(true);
+    }
+  };
+
+  const handleToggleMute = () => {
+    if (isMuted || volume === 0) {
+      const restored = prevVolumeRef.current > 0 ? prevVolumeRef.current : 1;
+      setVolume(restored);
+      setIsMuted(false);
+    } else {
+      prevVolumeRef.current = volume;
+      setIsMuted(true);
+    }
   };
 
   const progressPct = Math.max(0, Math.min(100, (currentTime / duration) * 100));
   const stepSeconds = mode === 'builder' ? 1 : 5;
+  const effectiveVolume = isMuted ? 0 : volume;
+  void onResetProgress;
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#1E1E22]">
+    <div className="flex flex-col rounded-[12px] border border-white/[0.08] bg-[#1E1E22]">
       {/* Área visual 16:9 */}
-      <div className="relative aspect-video w-full overflow-hidden bg-black">
+      <div className="relative aspect-video w-full overflow-hidden rounded-t-[11px] bg-black">
         {useHtml5Video ? (
           <video
             ref={videoElRef}
             src={playableUrl || undefined}
-            poster={video.thumbnail_url || undefined}
+            poster={posterUrl || undefined}
             muted={isMuted}
             playsInline
             preload="metadata"
@@ -350,7 +414,7 @@ export function InteractiveVideoPlayer({
       </div>
 
       {/* Barra de controles y línea de tiempo con marcadores */}
-      <div className="flex flex-col gap-3 border-t border-white/[0.08] bg-[#1E1E22] px-4 py-3.5">
+      <div className="flex flex-col gap-3 rounded-b-[11px] border-t border-white/[0.08] bg-[#1E1E22] px-4 py-3.5">
         <div
           ref={progressBarRef}
           role="slider"
@@ -425,6 +489,16 @@ export function InteractiveVideoPlayer({
 
             <button
               type="button"
+              onClick={handleStop}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white shrink-0"
+              aria-label="Stop"
+              title="Stop"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => seekTo(currentTime - stepSeconds, null)}
               className="inline-flex h-9 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-[11px] font-medium text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
               aria-label={`Rewind ${stepSeconds} seconds`}
@@ -451,38 +525,78 @@ export function InteractiveVideoPlayer({
 
           <div className="flex items-center gap-2">
             {useHtml5Video && (
-              <button
-                type="button"
-                onClick={() => setIsMuted((m) => !m)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white"
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
-              >
-                {isMuted ? (
-                  <VolumeX className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
+              <div className="inline-flex h-9 items-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5">
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  className="inline-flex h-6 w-6 items-center justify-center text-[#F4F4F6]/80 transition-colors hover:text-white shrink-0"
+                  aria-label={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
+                >
+                  {isMuted || volume === 0 ? (
+                    <VolumeX className="h-4 w-4" aria-hidden="true" />
+                  ) : volume < 0.5 ? (
+                    <Volume1 className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={effectiveVolume}
+                  onChange={(e) => handleVolumeChange(Number.parseFloat(e.target.value))}
+                  aria-label="Volume"
+                  className="h-1 w-20 cursor-pointer accent-[#FF5C35]"
+                />
+              </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => setSpeedIndex((i) => (i + 1) % SPEED_OPTIONS.length)}
-              className="inline-flex h-9 items-center rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-xs font-medium tabular-nums text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
-              aria-label="Change playback speed"
-            >
-              {playbackRate}×
-            </button>
-
-            {mode === 'student' && onResetProgress && (
+            <div ref={speedMenuRef} className="relative">
               <button
                 type="button"
-                onClick={handleReset}
-                className="inline-flex h-9 items-center rounded-[4px] border border-white/[0.08] bg-[#141416] px-3 font-mono text-[11px] uppercase tracking-[0.06em] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
+                onClick={() => setIsSpeedMenuOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={isSpeedMenuOpen}
+                aria-label="Playback speed"
+                className="inline-flex h-9 min-w-[54px] items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-xs font-medium tabular-nums text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
               >
-                Reset
+                {playbackRate}x
               </button>
-            )}
+
+              {isSpeedMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Playback speed options"
+                  className="absolute bottom-full right-0 z-40 mb-2 min-w-[104px] overflow-hidden rounded-lg border border-white/[0.12] bg-[#141416] py-1 shadow-2xl"
+                >
+                  {SPEED_OPTIONS.map((rate) => {
+                    const isSelected = playbackRate === rate;
+                    return (
+                      <button
+                        key={rate}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isSelected}
+                        onClick={() => {
+                          setPlaybackRate(rate);
+                          setIsSpeedMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 px-3 py-2 font-mono text-xs tabular-nums transition-colors ${
+                          isSelected
+                            ? 'bg-white/[0.06] font-bold text-[#FF5C35]'
+                            : 'text-[#F4F4F6]/80 hover:bg-white/[0.05] hover:text-white'
+                        }`}
+                      >
+                        <span>{rate}x</span>
+                        {isSelected && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
