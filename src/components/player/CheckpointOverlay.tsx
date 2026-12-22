@@ -51,7 +51,7 @@ export function CheckpointOverlay({
   return (
     <div
       key={checkpoint.id}
-      className="checkpoint-backdrop-in absolute inset-0 z-20 flex items-center justify-center bg-[#141416]/75 p-4 backdrop-blur-md [perspective:900px] sm:p-6"
+      className="checkpoint-backdrop-in absolute inset-0 z-20 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md [perspective:900px] sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`Interactive checkpoint at ${formatTimestamp(checkpoint.timestamp_seconds)}`}
@@ -59,11 +59,11 @@ export function CheckpointOverlay({
       <div
         ref={dialogPanelRef}
         tabIndex={-1}
-        className="checkpoint-fade-in-fwd max-h-full w-full max-w-xl overflow-y-auto rounded-[12px] border border-white/[0.12] bg-[#1E1E22]/95 p-5 shadow-2xl will-change-transform focus:outline-none sm:p-6"
+        className="checkpoint-fade-in-fwd max-h-full w-full max-w-xl overflow-y-auto rounded-[12px] border border-app-line/[0.12] bg-app-surface/95 p-5 shadow-2xl will-change-transform focus:outline-none sm:p-6"
       >
-        <div className="mb-4 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#F4F4F6]/60">
-            <span className="font-bold tabular-nums text-[#FF5C35]">
+        <div className="mb-4 flex items-center justify-between gap-4 border-b border-app-line/[0.08] pb-3">
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-app-ink/60">
+            <span className="font-bold tabular-nums text-app-accent-text">
               Pause {formatTimestamp(checkpoint.timestamp_seconds)}
             </span>
             {total > 1 && (
@@ -79,7 +79,7 @@ export function CheckpointOverlay({
             <button
               type="button"
               onClick={onCloseWithoutComplete}
-              className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#F4F4F6]/50 transition-colors hover:text-white whitespace-nowrap shrink-0"
+              className="font-mono text-[11px] uppercase tracking-[0.08em] text-app-ink/55 transition-colors hover:text-app-heading whitespace-nowrap shrink-0"
             >
               Close preview
             </button>
@@ -96,13 +96,13 @@ export function CheckpointOverlay({
           />
         ) : (
           <div className="flex flex-col items-center gap-4 py-6 text-center">
-            <p className="text-sm text-[#F4F4F6]/60">
+            <p className="text-sm text-app-ink/60">
               This checkpoint does not have any questions configured yet.
             </p>
             <button
               type="button"
               onClick={onContinue}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] bg-[#FF5C35] px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-colors hover:bg-[#ff7552]"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] bg-app-accent px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-app-accent-ink transition-colors hover:bg-app-accent-hover"
             >
               <Play className="h-4 w-4 fill-current" aria-hidden="true" />
               Continue video

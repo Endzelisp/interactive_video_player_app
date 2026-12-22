@@ -41,7 +41,7 @@ interface InteractiveVideoPlayerProps {
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25];
-const CHECKPOINT_OVERLAY_DELAY_MS = 1000;
+const CHECKPOINT_OVERLAY_DELAY_MS = 750;
 const VOLUME_DUCK_WINDOW_SECONDS = 1.25;
 const VOLUME_DUCK_MIN_FACTOR = 0.25;
 
@@ -514,7 +514,7 @@ export function InteractiveVideoPlayer({
       className={`flex flex-col ${
         isFullscreen
           ? 'h-screen w-screen rounded-none border-0 bg-black'
-          : 'rounded-[12px] border border-white/[0.08] bg-[#1E1E22]'
+          : 'rounded-[12px] border border-app-line/[0.1] bg-app-surface'
       }`}
     >
       {/* Área visual 16:9 */}
@@ -608,7 +608,7 @@ export function InteractiveVideoPlayer({
 
       {/* Barra de controles y línea de tiempo con marcadores */}
       <div
-        className={`flex flex-col gap-3 border-t border-white/[0.08] bg-[#1E1E22] px-4 py-3.5 ${
+        className={`flex flex-col gap-3 border-t border-app-line/[0.08] bg-app-surface px-4 py-3.5 ${
           isFullscreen ? 'rounded-none' : 'rounded-b-[11px]'
         }`}
       >
@@ -625,18 +625,18 @@ export function InteractiveVideoPlayer({
             if (e.key === 'ArrowRight') seekTo(currentTime + 2, null);
             if (e.key === 'ArrowLeft') seekTo(currentTime - 2, null);
           }}
-          className="relative flex h-6 cursor-pointer items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
+          className="relative flex h-6 cursor-pointer items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent"
         >
-          <div className="h-1.5 w-full rounded-full bg-white/10">
+          <div className="h-1.5 w-full rounded-full bg-app-line/15">
             <div
-              className="h-full rounded-full bg-[#FF5C35] transition-[width] duration-75"
+              className="h-full rounded-full bg-app-accent transition-[width] duration-75"
               style={{ width: `${progressPct}%` }}
             />
           </div>
 
           {/* Cabezal */}
           <span
-            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#141416] bg-[#FF5C35] shadow"
+            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-app-surface bg-app-accent shadow"
             style={{ left: `${progressPct}%` }}
             aria-hidden="true"
           />
@@ -674,7 +674,7 @@ export function InteractiveVideoPlayer({
               type="button"
               onClick={() => (isPlaying ? pauseAll() : playAll())}
               disabled={Boolean(activeCheckpoint)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] bg-[#FF5C35] text-[#141416] transition-colors hover:bg-[#ff7552] disabled:bg-white/10 disabled:text-[#F4F4F6]/35"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] bg-app-accent text-app-accent-ink transition-colors hover:bg-app-accent-hover disabled:bg-app-line/15 disabled:text-app-ink/35"
               aria-label={isPlaying ? 'Pause' : 'Play'}
             >
               {isPlaying ? (
@@ -687,7 +687,7 @@ export function InteractiveVideoPlayer({
             <button
               type="button"
               onClick={handleStop}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white shrink-0"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-app-line/[0.12] bg-app-bg text-app-ink/80 transition-colors hover:border-app-line/25 hover:text-app-heading shrink-0"
               aria-label="Stop"
               title="Stop"
             >
@@ -697,7 +697,7 @@ export function InteractiveVideoPlayer({
             <button
               type="button"
               onClick={() => seekTo(currentTime - stepSeconds, null)}
-              className="inline-flex h-9 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-[11px] font-medium text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
+              className="inline-flex h-9 items-center gap-1 rounded-[4px] border border-app-line/[0.12] bg-app-bg px-2.5 font-mono text-[11px] font-medium text-app-ink/80 transition-colors hover:border-app-line/25 hover:text-app-heading whitespace-nowrap shrink-0"
               aria-label={`Rewind ${stepSeconds} seconds`}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -707,26 +707,26 @@ export function InteractiveVideoPlayer({
             <button
               type="button"
               onClick={() => seekTo(currentTime + stepSeconds, null)}
-              className="inline-flex h-9 items-center gap-1 rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-[11px] font-medium text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
+              className="inline-flex h-9 items-center gap-1 rounded-[4px] border border-app-line/[0.12] bg-app-bg px-2.5 font-mono text-[11px] font-medium text-app-ink/80 transition-colors hover:border-app-line/25 hover:text-app-heading whitespace-nowrap shrink-0"
               aria-label={`Forward ${stepSeconds} seconds`}
             >
               <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
               +{stepSeconds}s
             </button>
 
-            <span className="ml-2 font-mono text-xs font-medium tabular-nums text-[#F4F4F6]/80 whitespace-nowrap">
-              {formatTimestamp(currentTime)} <span className="text-[#F4F4F6]/35">/</span>{' '}
+            <span className="ml-2 font-mono text-xs font-medium tabular-nums text-app-ink/80 whitespace-nowrap">
+              {formatTimestamp(currentTime)} <span className="text-app-ink/40">/</span>{' '}
               {formatTimestamp(duration)}
             </span>
           </div>
 
           <div className="flex items-center gap-2">
             {useHtml5Video && (
-              <div className="inline-flex h-9 items-center gap-2 rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5">
+              <div className="inline-flex h-9 items-center gap-2 rounded-[4px] border border-app-line/[0.12] bg-app-bg px-2.5">
                 <button
                   type="button"
                   onClick={handleToggleMute}
-                  className="inline-flex h-6 w-6 items-center justify-center text-[#F4F4F6]/80 transition-colors hover:text-white shrink-0"
+                  className="inline-flex h-6 w-6 items-center justify-center text-app-ink/80 transition-colors hover:text-app-heading shrink-0"
                   aria-label={isMuted || volume === 0 ? 'Unmute' : 'Mute'}
                 >
                   {isMuted || volume === 0 ? (
@@ -745,7 +745,7 @@ export function InteractiveVideoPlayer({
                   value={effectiveVolume}
                   onChange={(e) => handleVolumeChange(Number.parseFloat(e.target.value))}
                   aria-label="Volume"
-                  className="h-1 w-20 cursor-pointer accent-[#FF5C35]"
+                  className="h-1 w-20 cursor-pointer accent-app-accent"
                 />
               </div>
             )}
@@ -757,7 +757,7 @@ export function InteractiveVideoPlayer({
                 aria-haspopup="menu"
                 aria-expanded={isSpeedMenuOpen}
                 aria-label="Playback speed"
-                className="inline-flex h-9 min-w-[54px] items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] px-2.5 font-mono text-xs font-medium tabular-nums text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white whitespace-nowrap shrink-0"
+                className="inline-flex h-9 min-w-[54px] items-center justify-center rounded-[4px] border border-app-line/[0.12] bg-app-bg px-2.5 font-mono text-xs font-medium tabular-nums text-app-ink/80 transition-colors hover:border-app-line/25 hover:text-app-heading whitespace-nowrap shrink-0"
               >
                 {playbackRate}x
               </button>
@@ -766,7 +766,7 @@ export function InteractiveVideoPlayer({
                 <div
                   role="menu"
                   aria-label="Playback speed options"
-                  className="absolute bottom-full right-0 z-40 mb-2 min-w-[104px] overflow-hidden rounded-lg border border-white/[0.12] bg-[#141416] py-1 shadow-2xl"
+                  className="absolute bottom-full right-0 z-40 mb-2 min-w-[104px] overflow-hidden rounded-lg border border-app-line/[0.14] bg-app-surface py-1 shadow-2xl"
                 >
                   {SPEED_OPTIONS.map((rate) => {
                     const isSelected = playbackRate === rate;
@@ -782,8 +782,8 @@ export function InteractiveVideoPlayer({
                         }}
                         className={`flex w-full items-center justify-between gap-2 px-3 py-2 font-mono text-xs tabular-nums transition-colors ${
                           isSelected
-                            ? 'bg-white/[0.06] font-bold text-[#FF5C35]'
-                            : 'text-[#F4F4F6]/80 hover:bg-white/[0.05] hover:text-white'
+                            ? 'bg-app-line/[0.08] font-bold text-app-accent-text'
+                            : 'text-app-ink/80 hover:bg-app-line/[0.05] hover:text-app-heading'
                         }`}
                       >
                         <span>{rate}x</span>
@@ -798,7 +798,7 @@ export function InteractiveVideoPlayer({
             <button
               type="button"
               onClick={handleToggleFullscreen}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white shrink-0"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-app-line/[0.12] bg-app-bg text-app-ink/80 transition-colors hover:border-app-line/25 hover:text-app-heading shrink-0"
               aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
               aria-pressed={isFullscreen}
               title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}

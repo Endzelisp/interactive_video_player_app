@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${spaceGrotesk.variable} ${inter.variable} ${spaceMono.variable}`}
     >
-      <body className="bg-[#141416] text-[#F4F4F6] antialiased selection:bg-[#FF5C35] selection:text-[#141416]">
+      <body className="bg-app-bg text-app-ink antialiased selection:bg-app-accent selection:text-app-accent-ink">
         <DatabaseProvider>
           <div className="flex min-h-screen flex-col">
             <TopBar />

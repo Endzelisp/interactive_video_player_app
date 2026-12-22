@@ -1,16 +1,48 @@
 @import "tailwindcss";
 
+:root {
+  --theme-bg: #141416;
+  --theme-surface: #1e1e22;
+  --theme-surface-2: #232329;
+  --theme-ink: #f4f4f6;
+  --theme-heading: #ffffff;
+  --theme-accent: #ff5c35;
+  --theme-accent-hover: #ff7552;
+  --theme-accent-ink: #141416;
+  --theme-accent-text: #ff5c35;
+  --theme-line: #ffffff;
+  --theme-bg-gradient:
+    radial-gradient(ellipse 85% 55% at 18% 8%, #28282e 0%, rgba(30, 30, 35, 0.45) 45%, transparent 75%),
+    radial-gradient(ellipse 70% 50% at 88% 92%, #232328 0%, rgba(24, 24, 28, 0.35) 50%, transparent 80%),
+    linear-gradient(180deg, #1b1b1f 0%, #141416 55%, #111113 100%);
+  --theme-grain-opacity: 0.065;
+  --theme-status-ok: #34d399;
+  --theme-status-warn: #fbbf24;
+  --theme-status-danger: #f87171;
+}
+
 @theme inline {
   --font-display: var(--font-space-grotesk), var(--font-inter), system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-space-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-app-bg: var(--theme-bg);
+  --color-app-surface: var(--theme-surface);
+  --color-app-surface-2: var(--theme-surface-2);
+  --color-app-ink: var(--theme-ink);
+  --color-app-heading: var(--theme-heading);
+  --color-app-accent: var(--theme-accent);
+  --color-app-accent-hover: var(--theme-accent-hover);
+  --color-app-accent-ink: var(--theme-accent-ink);
+  --color-app-accent-text: var(--theme-accent-text);
+  --color-app-line: var(--theme-line);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #141416;
-    color: #f4f4f6;
+    background-color: var(--theme-bg);
+    color: var(--theme-ink);
     color-scheme: dark;
     scrollbar-gutter: stable;
   }
@@ -18,12 +50,11 @@
   body {
     position: relative;
     isolation: isolate;
-    background-color: #141416;
-    background-image:
-      radial-gradient(ellipse 85% 55% at 18% 8%, #28282e 0%, rgba(30, 30, 35, 0.45) 45%, transparent 75%),
-      radial-gradient(ellipse 70% 50% at 88% 92%, #232328 0%, rgba(24, 24, 28, 0.35) 50%, transparent 80%),
-      linear-gradient(180deg, #1b1b1f 0%, #141416 55%, #111113 100%);
+    background-color: var(--theme-bg);
+    background-image: var(--theme-bg-gradient);
     background-attachment: fixed;
+    color: var(--theme-ink);
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   body::before {
@@ -32,7 +63,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    opacity: 0.065;
+    opacity: var(--theme-grain-opacity);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
     background-size: 240px 240px;
   }

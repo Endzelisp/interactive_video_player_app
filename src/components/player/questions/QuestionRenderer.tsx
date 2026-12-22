@@ -80,16 +80,16 @@ export function QuestionRenderer({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[#F4F4F6]/50">
+        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-app-ink/55">
           {indexLabel && (
             <>
-              <span className="tabular-nums text-[#F4F4F6]/70">{indexLabel}</span>
+              <span className="tabular-nums text-app-ink/75">{indexLabel}</span>
               <span aria-hidden="true">·</span>
             </>
           )}
           <span>{QUESTION_TYPE_LABELS[question.question_type]}</span>
         </div>
-        <h3 className="font-display text-base font-semibold leading-snug text-white sm:text-lg">
+        <h3 className="font-display text-base font-semibold leading-snug text-app-heading sm:text-lg">
           {question.prompt}
         </h3>
       </div>
@@ -131,16 +131,16 @@ export function QuestionRenderer({
         <div
           className={`flex items-start gap-3 rounded-[6px] border px-4 py-3 text-sm ${
             isCorrect
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
-              : 'border-red-500/40 bg-red-500/10 text-red-100'
+              ? 'border-emerald-500/40 bg-emerald-500/15 text-[color:var(--theme-status-ok)]'
+              : 'border-red-500/40 bg-red-500/15 text-[color:var(--theme-status-danger)]'
           }`}
           role="status"
           aria-live="polite"
         >
           {isCorrect ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           ) : (
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           )}
           <div className="flex flex-col gap-1">
             <span className="font-semibold">
@@ -153,13 +153,13 @@ export function QuestionRenderer({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-app-line/[0.08] pt-3">
         <div>
           {submitted && !isCorrect && (
             <button
               type="button"
               onClick={handleRetry}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] border border-white/[0.12] bg-[#141416] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#F4F4F6]/80 transition-colors hover:border-white/25 hover:text-white whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] border border-app-line/[0.14] bg-app-bg px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-app-ink/80 transition-colors hover:border-app-line/30 hover:text-app-heading whitespace-nowrap shrink-0"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Try again
@@ -173,7 +173,7 @@ export function QuestionRenderer({
               type="button"
               disabled={selectedIds.length === 0}
               onClick={handleSubmit}
-              className="inline-flex min-h-[40px] items-center justify-center rounded-[4px] bg-[#FF5C35] px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-colors hover:bg-[#ff7552] disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-[#F4F4F6]/35 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-[4px] bg-app-accent px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-app-accent-ink transition-colors hover:bg-app-accent-hover disabled:cursor-not-allowed disabled:bg-app-line/15 disabled:text-app-ink/35 whitespace-nowrap shrink-0"
             >
               Check answer
             </button>
@@ -181,7 +181,7 @@ export function QuestionRenderer({
             <button
               type="button"
               onClick={onPrimaryAction}
-              className="inline-flex min-h-[40px] items-center justify-center rounded-[4px] bg-[#FF5C35] px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-colors hover:bg-[#ff7552] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-[4px] bg-app-accent px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-app-accent-ink transition-colors hover:bg-app-accent-hover whitespace-nowrap shrink-0"
             >
               {actionButtonLabel}
             </button>
