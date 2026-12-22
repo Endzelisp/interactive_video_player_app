@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { LanaLogo } from '@/components/layout/LanaLogo';
 import { ThemeSwitcher } from '@/components/layout/ThemeSwitcher';
 
 export function TopBar() {
@@ -13,9 +14,10 @@ export function TopBar() {
       <div className="mx-auto flex h-20 max-w-[1400px] items-center justify-between gap-4 px-6 lg:px-16">
         <Link
           href="/"
-          className="font-display text-2xl font-bold tracking-[-0.03em] text-app-heading whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-accent"
+          aria-label="Lana English"
+          className="inline-flex items-center whitespace-nowrap shrink-0 rounded-[4px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-app-accent"
         >
-          Lana<span className="text-app-accent">.</span>English
+          <LanaLogo />
         </Link>
 
         <div className="flex items-center gap-3 shrink-0">

@@ -68,7 +68,7 @@ export function PublicCatalogView() {
             Turn &quot;Я бы хотел говорить по-английски&quot; into your next great conversation.
           </h1>
           <p className="max-w-[38rem] self-end text-right text-[1.05rem] leading-[1.6] text-app-ink/65">
-            Connect face-to-face with a dedicated tutor who gets your goals.
+            Connect face-to-face with a dedicated teacher who gets your goals.
           </p>
         </div>
       </section>
