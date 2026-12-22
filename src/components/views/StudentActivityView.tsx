@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Circle, Pencil } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Circle, ListChecks, Pencil, PlayCircle } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
 import { buildActivityBundle } from '@/data/store';
 import { QUESTION_TYPE_LABELS } from '@/types/database';
@@ -23,6 +23,7 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
   }, [db, slug]);
 
   const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [playbackMode, setPlaybackMode] = useState<'interactive' | 'watch_only'>('interactive');
   const [seekRequest, setSeekRequest] = useState<{
     id: number;
     seconds: number;
@@ -64,6 +65,8 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
   const { activity, video, checkpoints } = bundle;
   const completedCount = completedIds.length;
   const totalCheckpoints = checkpoints.length;
+  const hasCheckpoints = totalCheckpoints > 0;
+  const isInteractive = !hasCheckpoints || playbackMode === 'interactive';
 
   const handleCompleted = (checkpointId: string) => {
     setCompletedIds((prev) => (prev.includes(checkpointId) ? prev : [...prev, checkpointId]));
@@ -116,13 +119,55 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
         )}
       </header>
 
-      {/* 2-zone layout */}
+      {/* Playback mode switch */}
+      {hasCheckpoints && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Playback mode"
+            className="inline-flex items-center gap-1 rounded-[6px] border border-app-line/[0.1] bg-app-surface p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={playbackMode === 'interactive'}
+              onClick={() => setPlaybackMode('interactive')}
+              className={`inline-flex min-h-[36px] items-center gap-2 rounded-[4px] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent ${
+                playbackMode === 'interactive'
+                  ? 'bg-app-accent text-app-accent-ink'
+                  : 'text-app-ink/60 hover:text-app-heading'
+              }`}
+            >
+              <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Interactive
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={playbackMode === 'watch_only'}
+              onClick={() => setPlaybackMode('watch_only')}
+              className={`inline-flex min-h-[36px] items-center gap-2 rounded-[4px] px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-accent ${
+                playbackMode === 'watch_only'
+                  ? 'bg-app-accent text-app-accent-ink'
+                  : 'text-app-ink/60 hover:text-app-heading'
+              }`}
+            >
+              <PlayCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Watch only
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2-zone layout in Interactive mode, full-width player in Watch only mode */}
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        <section className="lg:col-span-8">
+        <section className={isInteractive ? 'lg:col-span-8' : 'lg:col-span-12'}>
           <InteractiveVideoPlayer
             video={video}
             checkpoints={checkpoints}
             mode="student"
+            autoPauseEnabled={isInteractive}
+            showMarkers={isInteractive}
             externalSeekRequest={seekRequest}
             completedIds={completedIds}
             onCheckpointCompleted={handleCompleted}
@@ -130,75 +175,77 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
           />
         </section>
 
-        <aside className="rounded-xl border border-app-line/[0.08] bg-app-surface p-5 lg:col-span-4">
-          <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-app-line/[0.08] pb-3">
-            <h2 className="font-display text-sm font-semibold text-app-heading">
-              Interactive pauses
-            </h2>
-            <span className="font-mono text-xs font-bold tabular-nums text-app-accent-text">
-              {completedCount} / {totalCheckpoints} done
-            </span>
-          </div>
+        {isInteractive && (
+          <aside className="rounded-xl border border-app-line/[0.08] bg-app-surface p-5 lg:col-span-4">
+            <div className="mb-4 flex items-baseline justify-between gap-3 border-b border-app-line/[0.08] pb-3">
+              <h2 className="font-display text-sm font-semibold text-app-heading">
+                Interactive pauses
+              </h2>
+              <span className="font-mono text-xs font-bold tabular-nums text-app-accent-text">
+                {completedCount} / {totalCheckpoints} done
+              </span>
+            </div>
 
-          {checkpoints.length === 0 ? (
-            <p className="font-mono text-xs text-app-ink/45">
-              This activity has no pauses configured yet.
-            </p>
-          ) : (
-            <ol className="flex flex-col divide-y divide-app-line/[0.08]">
-              {checkpoints.map((cp, idx) => {
-                const done = completedIds.includes(cp.id);
-                const firstType = cp.questions[0]?.question_type;
-                return (
-                  <li key={cp.id}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSeekRequest({
-                          id: Date.now() + idx,
-                          seconds: cp.timestamp_seconds,
-                          openOverlay: true,
-                        })
-                      }
-                      className="flex w-full items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-app-line/[0.05] focus-visible:outline-2 focus-visible:outline-app-accent"
-                    >
-                      {done ? (
-                        <CheckCircle2
-                          className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--theme-status-ok)]"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Circle
-                          className="mt-0.5 h-4 w-4 shrink-0 text-app-ink/30"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                          <span className="font-bold tabular-nums text-app-accent-text">
-                            {formatTimestamp(cp.timestamp_seconds)}
-                          </span>
-                          <span className={done ? 'text-[color:var(--theme-status-ok)]' : 'text-app-ink/45'}>
-                            {done ? 'Completed' : 'Pending'}
-                          </span>
+            {checkpoints.length === 0 ? (
+              <p className="font-mono text-xs text-app-ink/45">
+                This activity has no pauses configured yet.
+              </p>
+            ) : (
+              <ol className="flex flex-col divide-y divide-app-line/[0.08]">
+                {checkpoints.map((cp, idx) => {
+                  const done = completedIds.includes(cp.id);
+                  const firstType = cp.questions[0]?.question_type;
+                  return (
+                    <li key={cp.id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSeekRequest({
+                            id: Date.now() + idx,
+                            seconds: cp.timestamp_seconds,
+                            openOverlay: true,
+                          })
+                        }
+                        className="flex w-full items-start gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-app-line/[0.05] focus-visible:outline-2 focus-visible:outline-app-accent"
+                      >
+                        {done ? (
+                          <CheckCircle2
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--theme-status-ok)]"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Circle
+                            className="mt-0.5 h-4 w-4 shrink-0 text-app-ink/30"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                            <span className="font-bold tabular-nums text-app-accent-text">
+                              {formatTimestamp(cp.timestamp_seconds)}
+                            </span>
+                            <span className={done ? 'text-[color:var(--theme-status-ok)]' : 'text-app-ink/45'}>
+                              {done ? 'Completed' : 'Pending'}
+                            </span>
+                          </div>
+                          <p className="line-clamp-2 text-sm font-medium text-app-heading">
+                            {cp.questions[0]?.prompt || `Pause ${idx + 1}`}
+                          </p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-app-ink/50">
+                            {firstType ? QUESTION_TYPE_LABELS[firstType] : 'No question'}
+                            {cp.questions.length > 1
+                              ? ` · ${cp.questions.length} questions`
+                              : ''}
+                          </p>
                         </div>
-                        <p className="line-clamp-2 text-sm font-medium text-app-heading">
-                          {cp.questions[0]?.prompt || `Pause ${idx + 1}`}
-                        </p>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-app-ink/50">
-                          {firstType ? QUESTION_TYPE_LABELS[firstType] : 'No question'}
-                          {cp.questions.length > 1
-                            ? ` · ${cp.questions.length} questions`
-                            : ''}
-                        </p>
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </aside>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </aside>
+        )}
       </div>
     </main>
   );

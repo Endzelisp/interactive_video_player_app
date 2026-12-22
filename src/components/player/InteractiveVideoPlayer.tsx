@@ -34,6 +34,8 @@ interface InteractiveVideoPlayerProps {
   externalSeekRequest?: { id: number; seconds: number; openOverlay?: boolean } | null;
   /** En modo builder, no pausa automáticamente durante la edición si está desactivado */
   autoPauseEnabled?: boolean;
+  /** Toggle visibility of pause markers on the timeline */
+  showMarkers?: boolean;
   /** Notifica cuando el estudiante completa un checkpoint */
   onCheckpointCompleted?: (checkpointId: string) => void;
   completedIds?: string[];
@@ -65,6 +67,7 @@ export function InteractiveVideoPlayer({
   onTimeUpdate,
   externalSeekRequest,
   autoPauseEnabled = true,
+  showMarkers = true,
   onCheckpointCompleted,
   completedIds = [],
   onResetProgress,
@@ -166,12 +169,21 @@ export function InteractiveVideoPlayer({
     }
   }, []);
 
-  // Limpiar temporizador pendiente al desmontar
+  // Clean up pending overlay delay timer on unmount
   useEffect(() => {
     return () => {
       clearOverlayDelayTimer();
     };
   }, [clearOverlayDelayTimer]);
+
+  // Dismiss any open or pending checkpoint without completing it when switching to watch-only mode
+  useEffect(() => {
+    if (mode !== 'student' || autoPauseEnabled) return;
+    clearOverlayDelayTimer();
+    setActiveCheckpoint(null);
+    setIsOverlayVisible(false);
+    restoreVideoVolume();
+  }, [autoPauseEnabled, clearOverlayDelayTimer, mode, restoreVideoVolume]);
 
   // Reiniciar estado al cambiar de video
   useEffect(() => {
@@ -641,31 +653,32 @@ export function InteractiveVideoPlayer({
             aria-hidden="true"
           />
 
-          {/* Marcadores de checkpoint */}
-          {sortedCheckpoints.map((cp, idx) => {
-            const leftPct = Math.max(0, Math.min(100, (cp.timestamp_seconds / duration) * 100));
-            const done = completedIds.includes(cp.id);
-            return (
-              <button
-                key={cp.id}
-                type="button"
-                title={`Pause ${idx + 1} · ${formatTimestamp(cp.timestamp_seconds)}`}
-                aria-label={`Jump to pause ${idx + 1} at ${formatTimestamp(cp.timestamp_seconds)}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  seekTo(cp.timestamp_seconds, cp);
-                }}
-                className={`absolute top-1/2 z-10 flex h-5 w-3 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-sm border transition-transform hover:scale-110 ${
-                  done
-                    ? 'border-emerald-400 bg-emerald-500'
-                    : 'border-amber-300 bg-amber-400'
-                }`}
-                style={{ left: `${leftPct}%` }}
-              >
-                {done && <CheckCircle2 className="sr-only" />}
-              </button>
-            );
-          })}
+          {/* Checkpoint markers */}
+          {showMarkers &&
+            sortedCheckpoints.map((cp, idx) => {
+              const leftPct = Math.max(0, Math.min(100, (cp.timestamp_seconds / duration) * 100));
+              const done = completedIds.includes(cp.id);
+              return (
+                <button
+                  key={cp.id}
+                  type="button"
+                  title={`Pause ${idx + 1} · ${formatTimestamp(cp.timestamp_seconds)}`}
+                  aria-label={`Jump to pause ${idx + 1} at ${formatTimestamp(cp.timestamp_seconds)}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    seekTo(cp.timestamp_seconds, cp);
+                  }}
+                  className={`absolute top-1/2 z-10 flex h-5 w-3 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-sm border transition-transform hover:scale-110 ${
+                    done
+                      ? 'border-emerald-400 bg-emerald-500'
+                      : 'border-amber-300 bg-amber-400'
+                  }`}
+                  style={{ left: `${leftPct}%` }}
+                >
+                  {done && <CheckCircle2 className="sr-only" />}
+                </button>
+              );
+            })}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -4,10 +4,6 @@ import Link from 'next/link';
 import { ArrowRight, Film } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
-import {
-  getActivityCheckpointCount,
-  getActivityQuestionCount,
-} from '@/data/store';
 import { formatTimestamp, resolveVideoThumbnailUrl } from '@/utils/media';
 
 const CEFR_ORDER = ['A1', 'A1+', 'A2', 'A2+', 'B1', 'B1+', 'B2', 'B2+', 'C1', 'C2'];
@@ -22,14 +18,7 @@ export function PublicCatalogView() {
       .filter((a) => a.is_published)
       .map((activity) => {
         const video = db.videos.find((v) => v.id === activity.video_id);
-        return video
-          ? {
-              activity,
-              video,
-              checkpointCount: getActivityCheckpointCount(db, activity.id),
-              questionCount: getActivityQuestionCount(db, activity.id),
-            }
-          : null;
+        return video ? { activity, video } : null;
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
   }, [db]);
@@ -122,7 +111,7 @@ export function PublicCatalogView() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {visibleBundles.map(({ activity, video, checkpointCount, questionCount }) => {
+            {visibleBundles.map(({ activity, video }) => {
               const resolvedThumb = resolveVideoThumbnailUrl(
                 video.thumbnail_url,
                 video.video_url,
@@ -184,11 +173,7 @@ export function PublicCatalogView() {
                     </p>
                   )}
 
-                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-app-line/[0.08] pt-4">
-                    <span className="font-mono text-[11px] tabular-nums text-app-ink/50">
-                      {checkpointCount} pause{checkpointCount === 1 ? '' : 's'} · {questionCount}{' '}
-                      q.
-                    </span>
+                  <div className="mt-auto flex items-center justify-end border-t border-app-line/[0.08] pt-4">
                     <Link
                       href={`/activity/${activity.slug}`}
                       className="inline-flex min-h-[36px] items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-app-accent-text transition-colors hover:opacity-75 whitespace-nowrap shrink-0"
