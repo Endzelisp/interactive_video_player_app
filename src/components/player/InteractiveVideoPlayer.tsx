@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  Maximize,
+  Minimize,
   Pause,
   Play,
   RotateCcw,
@@ -40,6 +42,19 @@ interface InteractiveVideoPlayerProps {
 
 const SPEED_OPTIONS = [0.75, 1, 1.25];
 
+interface WebkitFullscreenDocument extends Document {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+}
+
+interface WebkitFullscreenElement extends HTMLElement {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+}
+
+interface WebkitFullscreenVideoElement extends HTMLVideoElement {
+  webkitEnterFullscreen?: () => void;
+}
+
 export function InteractiveVideoPlayer({
   video,
   checkpoints,
@@ -51,6 +66,7 @@ export function InteractiveVideoPlayer({
   completedIds = [],
   onResetProgress,
 }: InteractiveVideoPlayerProps) {
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
@@ -66,6 +82,7 @@ export function InteractiveVideoPlayer({
   const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false);
   const [volume, setVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeCheckpoint, setActiveCheckpoint] = useState<CheckpointWithQuestions | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);
 
@@ -111,6 +128,22 @@ export function InteractiveVideoPlayer({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isSpeedMenuOpen]);
+
+  // Sincronizar estado de pantalla completa (incluye salida con Esc o UI del navegador)
+  useEffect(() => {
+    const syncFullscreen = () => {
+      const doc = document as WebkitFullscreenDocument;
+      const fsEl = document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+      setIsFullscreen(Boolean(fsEl && fsEl === playerContainerRef.current));
+    };
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+    };
+  }, []);
 
   // Reiniciar estado al cambiar de video
   useEffect(() => {
@@ -328,15 +361,69 @@ export function InteractiveVideoPlayer({
     }
   };
 
+  const handleToggleFullscreen = useCallback(async () => {
+    const container = playerContainerRef.current as WebkitFullscreenElement | null;
+    if (!container) return;
+
+    const doc = document as WebkitFullscreenDocument;
+    const activeFsEl = document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+
+    if (activeFsEl) {
+      try {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else {
+          await doc.webkitExitFullscreen?.();
+        }
+      } catch {
+        // Ignorar si el navegador bloquea la salida programática
+      }
+      return;
+    }
+
+    try {
+      if (container.requestFullscreen) {
+        await container.requestFullscreen();
+        return;
+      }
+      if (container.webkitRequestFullscreen) {
+        await container.webkitRequestFullscreen();
+        return;
+      }
+    } catch {
+      // Continuar al fallback de video nativo (p. ej. iOS Safari)
+    }
+
+    const videoEl = videoElRef.current as WebkitFullscreenVideoElement | null;
+    if (videoEl?.webkitEnterFullscreen) {
+      try {
+        videoEl.webkitEnterFullscreen();
+      } catch {
+        // Ignorar si tampoco está disponible
+      }
+    }
+  }, []);
+
   const progressPct = Math.max(0, Math.min(100, (currentTime / duration) * 100));
   const stepSeconds = mode === 'builder' ? 1 : 5;
   const effectiveVolume = isMuted ? 0 : volume;
   void onResetProgress;
 
   return (
-    <div className="flex flex-col rounded-[12px] border border-white/[0.08] bg-[#1E1E22]">
+    <div
+      ref={playerContainerRef}
+      className={`flex flex-col ${
+        isFullscreen
+          ? 'h-screen w-screen rounded-none border-0 bg-black'
+          : 'rounded-[12px] border border-white/[0.08] bg-[#1E1E22]'
+      }`}
+    >
       {/* Área visual 16:9 */}
-      <div className="relative aspect-video w-full overflow-hidden rounded-t-[11px] bg-black">
+      <div
+        className={`relative w-full overflow-hidden bg-black ${
+          isFullscreen ? 'min-h-0 flex-1 rounded-none' : 'aspect-video rounded-t-[11px]'
+        }`}
+      >
         {useHtml5Video ? (
           <video
             ref={videoElRef}
@@ -356,7 +443,8 @@ export function InteractiveVideoPlayer({
             onPause={() => setIsPlaying(false)}
             onEnded={() => setIsPlaying(false)}
             onError={() => setVideoFailed(true)}
-            className="h-full w-full object-contain bg-black"
+            onDoubleClick={handleToggleFullscreen}
+            className="h-full w-full bg-black object-contain"
           />
         ) : (
           <div
@@ -414,7 +502,11 @@ export function InteractiveVideoPlayer({
       </div>
 
       {/* Barra de controles y línea de tiempo con marcadores */}
-      <div className="flex flex-col gap-3 rounded-b-[11px] border-t border-white/[0.08] bg-[#1E1E22] px-4 py-3.5">
+      <div
+        className={`flex flex-col gap-3 border-t border-white/[0.08] bg-[#1E1E22] px-4 py-3.5 ${
+          isFullscreen ? 'rounded-none' : 'rounded-b-[11px]'
+        }`}
+      >
         <div
           ref={progressBarRef}
           role="slider"
@@ -597,6 +689,21 @@ export function InteractiveVideoPlayer({
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#141416] text-[#F4F4F6]/80 transition-colors hover:border-white/20 hover:text-white shrink-0"
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              aria-pressed={isFullscreen}
+              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            >
+              {isFullscreen ? (
+                <Minimize className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Maximize className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
         </div>
       </div>
