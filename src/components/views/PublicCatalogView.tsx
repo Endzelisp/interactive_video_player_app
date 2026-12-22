@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Play } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
 import {
@@ -47,15 +47,9 @@ export function PublicCatalogView() {
           (b) => (b.activity.level || b.video.level) === selectedLevel,
         );
 
-  const featured = publishedBundles[0];
-
   return (
     <main className="mx-auto w-full max-w-[1400px] px-6 py-12 lg:px-16 lg:py-14">
-      <section
-        className={`grid grid-cols-1 items-center gap-10 border-b border-white/[0.08] pb-14 lg:gap-16 ${
-          featured ? 'lg:grid-cols-[1.2fr_1fr]' : ''
-        }`}
-      >
+      <section className="grid grid-cols-1 items-center gap-10 border-b border-white/[0.08] pb-14 lg:gap-16">
         <div className="flex flex-col">
           <h1 className="mb-6 max-w-4xl font-sans text-[clamp(1.85rem,2.8vw,2.9rem)] font-bold leading-[1.12] tracking-[-0.03em] text-white">
             Turn &quot;Я бы хотел говорить по-английски&quot; into your next great conversation.
@@ -63,65 +57,7 @@ export function PublicCatalogView() {
           <p className="max-w-[38rem] self-end text-right text-[1.05rem] leading-[1.6] text-[#F4F4F6]/65">
             Connect face-to-face with a dedicated tutor who gets your goals.
           </p>
-          {featured && (
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link
-                href={`/activity/${featured.activity.slug}`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] bg-[#FF5C35] px-6 py-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141416] transition-all hover:-translate-y-px hover:bg-[#ff7552] whitespace-nowrap shrink-0"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                Try featured activity
-              </Link>
-            </div>
-          )}
         </div>
-
-        {featured && (
-          <div>
-            <Link
-              href={`/activity/${featured.activity.slug}`}
-              className="group relative block min-h-[280px] w-full overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#1E1E22] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5C35]"
-            >
-              {featured.video.thumbnail_url ? (
-                <img
-                  src={featured.video.thumbnail_url}
-                  alt={featured.activity.title}
-                  fetchPriority="high"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="h-full min-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-              ) : (
-                <video
-                  src={featured.video.video_url}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="h-full min-h-[280px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-              )}
-              <div
-                className="absolute inset-0 bg-gradient-to-t from-[#141416]/95 via-[#141416]/40 to-transparent"
-                aria-hidden="true"
-              />
-              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-6 text-white">
-                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FF5C35]">
-                  {[
-                    featured.activity.language || featured.video.language,
-                    featured.activity.level || featured.video.level,
-                    formatTimestamp(featured.video.duration_seconds),
-                    `${featured.checkpointCount} pause${featured.checkpointCount === 1 ? '' : 's'}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                <h2 className="font-display text-2xl font-semibold leading-snug tracking-[-0.02em]">
-                  {featured.activity.title}
-                </h2>
-              </div>
-            </Link>
-          </div>
-        )}
       </section>
 
       <section className="pt-14">
