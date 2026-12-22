@@ -35,6 +35,23 @@ interface DraftCheckpoint {
   questions: DraftQuestion[];
 }
 
+const LANGUAGE_OPTIONS = ['English', 'Russian', 'Spanish'] as const;
+const LEVEL_OPTIONS = ['A1', 'A1+', 'A2', 'A2+', 'B1', 'B1+', 'B2', 'B2+', 'C1'] as const;
+
+function normalizeLanguage(value?: string | null): string {
+  if (value && (LANGUAGE_OPTIONS as readonly string[]).includes(value)) {
+    return value;
+  }
+  return LANGUAGE_OPTIONS[0];
+}
+
+function normalizeLevel(value?: string | null): string {
+  if (value && (LEVEL_OPTIONS as readonly string[]).includes(value)) {
+    return value;
+  }
+  return 'B1';
+}
+
 interface ActivityBuilderViewProps {
   activityId?: string;
   preselectedVideoId?: string;
@@ -86,19 +103,20 @@ export function ActivityBuilderView({
   const [initializedFor, setInitializedFor] = useState<string>(activityId || 'new');
   const [title, setTitle] = useState(existingBundle?.activity.title || '');
   const [slug, setSlug] = useState(existingBundle?.activity.slug || '');
-  const [slugTouched, setSlugTouched] = useState(Boolean(existingBundle));
   const [description, setDescription] = useState(
     existingBundle?.activity.description || '',
   );
-  const [language, setLanguage] = useState(
-    existingBundle?.activity.language ||
-      db.videos.find((v) => v.id === initialVideoId)?.language ||
-      'English',
+  const [language, setLanguage] = useState(() =>
+    normalizeLanguage(
+      existingBundle?.activity.language ||
+        db.videos.find((v) => v.id === initialVideoId)?.language,
+    ),
   );
-  const [level, setLevel] = useState(
-    existingBundle?.activity.level ||
-      db.videos.find((v) => v.id === initialVideoId)?.level ||
-      'B1',
+  const [level, setLevel] = useState(() =>
+    normalizeLevel(
+      existingBundle?.activity.level ||
+        db.videos.find((v) => v.id === initialVideoId)?.level,
+    ),
   );
   const [videoId, setVideoId] = useState(initialVideoId);
   const [isPublished, setIsPublished] = useState(
@@ -151,8 +169,8 @@ export function ActivityBuilderView({
         : db.videos[0];
     if (preferred) {
       setVideoId(preferred.id);
-      if (preferred.language) setLanguage(preferred.language);
-      if (preferred.level) setLevel(preferred.level);
+      if (preferred.language) setLanguage(normalizeLanguage(preferred.language));
+      if (preferred.level) setLevel(normalizeLevel(preferred.level));
     }
   }, [activityId, db.videos, preselectedVideoId, videoId]);
 
@@ -161,10 +179,9 @@ export function ActivityBuilderView({
     if (activityId && existingBundle && initializedFor !== `hydrated-${activityId}`) {
       setTitle(existingBundle.activity.title);
       setSlug(existingBundle.activity.slug);
-      setSlugTouched(true);
       setDescription(existingBundle.activity.description || '');
-      setLanguage(existingBundle.activity.language || 'English');
-      setLevel(existingBundle.activity.level || 'B1');
+      setLanguage(normalizeLanguage(existingBundle.activity.language));
+      setLevel(normalizeLevel(existingBundle.activity.level));
       setVideoId(existingBundle.video.id);
       setIsPublished(existingBundle.activity.is_published);
       setCheckpoints(
@@ -192,10 +209,10 @@ export function ActivityBuilderView({
   const selectedVideo = db.videos.find((v) => v.id === videoId) || null;
 
   useEffect(() => {
-    if (!slugTouched && !existingBundle) {
+    if (!existingBundle) {
       setSlug(slugify(title));
     }
-  }, [title, slugTouched, existingBundle]);
+  }, [title, existingBundle]);
 
   const selectedCheckpoint =
     checkpoints.find((cp) => cp.id === selectedCheckpointId) || null;
@@ -602,8 +619,12 @@ export function ActivityBuilderView({
                   setVideoId(e.target.value);
                   const chosen = db.videos.find((v) => v.id === e.target.value);
                   if (chosen) {
-                    if (!language) setLanguage(chosen.language || '');
-                    if (!level) setLevel(chosen.level || '');
+                    if (!language && chosen.language) {
+                      setLanguage(normalizeLanguage(chosen.language));
+                    }
+                    if (!level && chosen.level) {
+                      setLevel(normalizeLevel(chosen.level));
+                    }
                   }
                 }}
                 className="min-h-[42px] rounded-[4px] border border-app-line/[0.14] bg-app-bg px-3 text-sm text-app-ink focus:border-app-accent focus:outline-none focus:ring-2 focus:ring-app-accent/20"
@@ -771,51 +792,40 @@ export function ActivityBuilderView({
               />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="act-slug" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-app-ink/70">
-                Public route (slug)
-              </label>
-              <div className="flex items-center overflow-hidden rounded-[4px] border border-app-line/[0.14] bg-app-bg focus-within:border-app-accent focus-within:ring-2 focus-within:ring-app-accent/20">
-                <span className="border-r border-app-line/[0.08] bg-app-line/[0.04] px-2.5 py-2.5 font-mono text-xs text-app-ink/50">
-                  /activity/
-                </span>
-                <input
-                  id="act-slug"
-                  type="text"
-                  value={slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    setSlug(slugify(e.target.value));
-                  }}
-                  className="min-h-[40px] flex-1 bg-transparent px-2.5 font-mono text-xs text-app-ink focus:outline-none"
-                />
-              </div>
-            </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="act-lang" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-app-ink/70">
-                  Subject
+                  Language
                 </label>
-                <input
+                <select
                   id="act-lang"
-                  type="text"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="min-h-[40px] rounded-[4px] border border-app-line/[0.14] bg-app-bg px-3 text-sm text-app-ink focus:border-app-accent focus:outline-none"
-                />
+                  className="min-h-[40px] rounded-[4px] border border-app-line/[0.14] bg-app-bg px-3 text-sm text-app-ink focus:border-app-accent focus:outline-none focus:ring-2 focus:ring-app-accent/20"
+                >
+                  {LANGUAGE_OPTIONS.map((option) => (
+                    <option key={option} value={option} className="bg-app-surface text-app-ink">
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="act-level" className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-app-ink/70">
                   Level
                 </label>
-                <input
+                <select
                   id="act-level"
-                  type="text"
                   value={level}
                   onChange={(e) => setLevel(e.target.value)}
-                  className="min-h-[40px] rounded-[4px] border border-app-line/[0.14] bg-app-bg px-3 text-sm text-app-ink focus:border-app-accent focus:outline-none"
-                />
+                  className="min-h-[40px] rounded-[4px] border border-app-line/[0.14] bg-app-bg px-3 text-sm text-app-ink focus:border-app-accent focus:outline-none focus:ring-2 focus:ring-app-accent/20"
+                >
+                  {LEVEL_OPTIONS.map((option) => (
+                    <option key={option} value={option} className="bg-app-surface text-app-ink">
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
