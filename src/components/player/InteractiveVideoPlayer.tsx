@@ -605,6 +605,7 @@ export function InteractiveVideoPlayer({
           <CheckpointOverlay
             checkpoint={activeCheckpoint}
             onContinue={handleContinueFromOverlay}
+            isFullscreen={isFullscreen}
             onCloseWithoutComplete={
               mode === 'builder'
                 ? () => {

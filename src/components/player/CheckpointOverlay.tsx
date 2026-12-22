@@ -10,12 +10,14 @@ interface CheckpointOverlayProps {
   checkpoint: CheckpointWithQuestions;
   onContinue: () => void;
   onCloseWithoutComplete?: () => void;
+  isFullscreen?: boolean;
 }
 
 export function CheckpointOverlay({
   checkpoint,
   onContinue,
   onCloseWithoutComplete,
+  isFullscreen = false,
 }: CheckpointOverlayProps) {
   const [questionIndex, setQuestionIndex] = useState(0);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
@@ -51,7 +53,9 @@ export function CheckpointOverlay({
   return (
     <div
       key={checkpoint.id}
-      className="checkpoint-backdrop-in absolute inset-0 z-20 flex items-center justify-center bg-[var(--theme-overlay-backdrop)] p-4 backdrop-blur-md [perspective:900px] sm:p-6"
+      className={`checkpoint-backdrop-in inset-0 flex items-center justify-center bg-[var(--theme-overlay-backdrop)] p-4 backdrop-blur-md [perspective:900px] sm:p-6 ${
+        isFullscreen ? 'absolute z-20' : 'fixed z-50 sm:absolute sm:z-20'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label={`Interactive checkpoint at ${formatTimestamp(checkpoint.timestamp_seconds)}`}
@@ -59,9 +63,9 @@ export function CheckpointOverlay({
       <div
         ref={dialogPanelRef}
         tabIndex={-1}
-        className="checkpoint-fade-in-fwd max-h-full w-full max-w-xl overflow-y-auto rounded-[12px] border border-app-line/[0.12] bg-app-surface/95 p-5 shadow-2xl will-change-transform focus:outline-none sm:p-6"
+        className="checkpoint-fade-in-fwd max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-[12px] border border-app-line/[0.12] bg-app-surface/95 p-4 shadow-2xl will-change-transform focus:outline-none sm:max-h-full sm:p-6"
       >
-        <div className="mb-4 flex items-center justify-between gap-4 border-b border-app-line/[0.08] pb-3">
+        <div className="mb-3.5 flex items-center justify-between gap-4 border-b border-app-line/[0.08] pb-2.5 sm:mb-4 sm:pb-3">
           <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-app-ink/60">
             <span className="font-bold tabular-nums text-app-accent-text">
               Pause {formatTimestamp(checkpoint.timestamp_seconds)}
