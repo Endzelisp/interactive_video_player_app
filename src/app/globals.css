@@ -75,10 +75,42 @@
   animation-play-state: paused;
 }
 
+/* Checkpoint modal entrance: gentle backdrop fade + 3D forward arrival */
+@keyframes checkpoint-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes checkpoint-fade-in-fwd {
+  0% {
+    transform: translateZ(-80px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateZ(0);
+    opacity: 1;
+  }
+}
+
+.checkpoint-backdrop-in {
+  animation: checkpoint-backdrop-in 0.35s ease-out both;
+}
+
+.checkpoint-fade-in-fwd {
+  animation: checkpoint-fade-in-fwd 0.6s cubic-bezier(0.39, 0.575, 0.565, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scene-playing,
-  .scene-paused {
+  .scene-paused,
+  .checkpoint-backdrop-in,
+  .checkpoint-fade-in-fwd {
     animation: none;
     transform: none;
+    opacity: 1;
   }
 }

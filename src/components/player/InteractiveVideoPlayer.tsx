@@ -41,6 +41,9 @@ interface InteractiveVideoPlayerProps {
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25];
+const CHECKPOINT_OVERLAY_DELAY_MS = 1000;
+const VOLUME_DUCK_WINDOW_SECONDS = 1.25;
+const VOLUME_DUCK_MIN_FACTOR = 0.25;
 
 interface WebkitFullscreenDocument extends Document {
   webkitFullscreenElement?: Element | null;
@@ -74,6 +77,9 @@ export function InteractiveVideoPlayer({
   const prevVolumeRef = useRef<number>(1);
   const completedRef = useRef<Set<string>>(new Set(completedIds));
   const dismissedRef = useRef<Set<string>>(new Set());
+  const overlayDelayTimerRef = useRef<number | null>(null);
+  const volumeRef = useRef<number>(1);
+  const isMutedRef = useRef<boolean>(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -84,6 +90,7 @@ export function InteractiveVideoPlayer({
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activeCheckpoint, setActiveCheckpoint] = useState<CheckpointWithQuestions | null>(null);
+  const [isOverlayVisible, setIsOverlayVisible] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
 
   const playableUrl = useMemo(() => getPlayableVideoUrl(video), [video]);
@@ -145,17 +152,40 @@ export function InteractiveVideoPlayer({
     };
   }, []);
 
+  const clearOverlayDelayTimer = useCallback(() => {
+    if (overlayDelayTimerRef.current !== null) {
+      window.clearTimeout(overlayDelayTimerRef.current);
+      overlayDelayTimerRef.current = null;
+    }
+  }, []);
+
+  const restoreVideoVolume = useCallback(() => {
+    if (videoElRef.current) {
+      videoElRef.current.volume = volumeRef.current;
+      videoElRef.current.muted = isMutedRef.current;
+    }
+  }, []);
+
+  // Limpiar temporizador pendiente al desmontar
+  useEffect(() => {
+    return () => {
+      clearOverlayDelayTimer();
+    };
+  }, [clearOverlayDelayTimer]);
+
   // Reiniciar estado al cambiar de video
   useEffect(() => {
+    clearOverlayDelayTimer();
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(Math.max(1, video.duration_seconds || 60));
     setActiveCheckpoint(null);
+    setIsOverlayVisible(false);
     setVideoFailed(false);
     setIsSpeedMenuOpen(false);
     prevTimeRef.current = 0;
     dismissedRef.current.clear();
-  }, [video.id, video.duration_seconds]);
+  }, [clearOverlayDelayTimer, video.id, video.duration_seconds]);
 
   // Aplicar velocidad al <video> HTML5
   useEffect(() => {
@@ -164,20 +194,76 @@ export function InteractiveVideoPlayer({
     }
   }, [playbackRate, useHtml5Video]);
 
-  // Aplicar volumen y silencio al <video> HTML5
+  // Aplicar volumen y silencio al <video> HTML5 y mantener refs actualizadas
   useEffect(() => {
+    volumeRef.current = volume;
+    isMutedRef.current = isMuted;
     if (videoElRef.current) {
       videoElRef.current.volume = volume;
       videoElRef.current.muted = isMuted;
     }
   }, [volume, isMuted, useHtml5Video]);
 
+  // Atenuar ligeramente el volumen al acercarse a un checkpoint para una pausa suave
+  useEffect(() => {
+    if (!useHtml5Video || !isPlaying || activeCheckpoint || !autoPauseEnabled || mode === 'builder') {
+      restoreVideoVolume();
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const el = videoElRef.current;
+      if (el) {
+        if (isMutedRef.current || volumeRef.current <= 0) {
+          el.volume = volumeRef.current;
+        } else {
+          const t = el.currentTime;
+          const upcoming = sortedCheckpoints.find(
+            (cp) =>
+              !completedRef.current.has(cp.id) &&
+              !dismissedRef.current.has(cp.id) &&
+              cp.timestamp_seconds > t,
+          );
+          if (upcoming) {
+            const remaining = upcoming.timestamp_seconds - t;
+            if (remaining <= VOLUME_DUCK_WINDOW_SECONDS) {
+              const ratio = Math.max(0, Math.min(1, remaining / VOLUME_DUCK_WINDOW_SECONDS));
+              const factor = VOLUME_DUCK_MIN_FACTOR + (1 - VOLUME_DUCK_MIN_FACTOR) * ratio;
+              el.volume = Math.max(0, Math.min(1, volumeRef.current * factor));
+            } else if (Math.abs(el.volume - volumeRef.current) > 0.005) {
+              el.volume = volumeRef.current;
+            }
+          } else if (Math.abs(el.volume - volumeRef.current) > 0.005) {
+            el.volume = volumeRef.current;
+          }
+        }
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      restoreVideoVolume();
+    };
+  }, [
+    activeCheckpoint,
+    autoPauseEnabled,
+    isPlaying,
+    mode,
+    restoreVideoVolume,
+    sortedCheckpoints,
+    useHtml5Video,
+  ]);
+
   const pauseAll = useCallback(() => {
     setIsPlaying(false);
     if (videoElRef.current && !videoElRef.current.paused) {
       videoElRef.current.pause();
     }
-  }, []);
+    restoreVideoVolume();
+  }, [restoreVideoVolume]);
 
   const playAll = useCallback(() => {
     if (activeCheckpoint) return;
@@ -209,14 +295,18 @@ export function InteractiveVideoPlayer({
         }
       }
 
+      clearOverlayDelayTimer();
+
       if (openCheckpoint) {
         pauseAll();
         setActiveCheckpoint(openCheckpoint);
+        setIsOverlayVisible(true);
       } else {
         setActiveCheckpoint(null);
+        setIsOverlayVisible(false);
       }
     },
-    [duration, onTimeUpdate, pauseAll],
+    [clearOverlayDelayTimer, duration, onTimeUpdate, pauseAll],
   );
 
   // Atender solicitudes externas de salto (lista lateral / vista previa)
@@ -245,6 +335,7 @@ export function InteractiveVideoPlayer({
       );
 
       if (hit) {
+        clearOverlayDelayTimer();
         pauseAll();
         setCurrentTime(hit.timestamp_seconds);
         prevTimeRef.current = hit.timestamp_seconds;
@@ -253,11 +344,16 @@ export function InteractiveVideoPlayer({
           videoElRef.current.currentTime = hit.timestamp_seconds;
         }
         setActiveCheckpoint(hit);
+        setIsOverlayVisible(false);
+        overlayDelayTimerRef.current = window.setTimeout(() => {
+          overlayDelayTimerRef.current = null;
+          setIsOverlayVisible(true);
+        }, CHECKPOINT_OVERLAY_DELAY_MS);
         return true;
       }
       return false;
     },
-    [autoPauseEnabled, mode, onTimeUpdate, pauseAll, sortedCheckpoints],
+    [autoPauseEnabled, clearOverlayDelayTimer, mode, onTimeUpdate, pauseAll, sortedCheckpoints],
   );
 
   // Temporizador para el modo escena guiada (cuando se usa un video de muestra local)
@@ -303,12 +399,15 @@ export function InteractiveVideoPlayer({
 
   const handleContinueFromOverlay = () => {
     if (!activeCheckpoint) return;
+    clearOverlayDelayTimer();
     const cp = activeCheckpoint;
     completedRef.current.add(cp.id);
     dismissedRef.current.add(cp.id);
     onCheckpointCompleted?.(cp.id);
 
     setActiveCheckpoint(null);
+    setIsOverlayVisible(false);
+    restoreVideoVolume();
     // Avanzar levemente más allá del segundo de pausa para evitar re-disparo en bucle
     const resumeTime = Math.min(duration, cp.timestamp_seconds + 0.35);
     setCurrentTime(resumeTime);
@@ -490,12 +589,18 @@ export function InteractiveVideoPlayer({
         )}
 
         {/* Máscara interactiva con backdrop-blur al llegar a un checkpoint */}
-        {activeCheckpoint && (
+        {activeCheckpoint && isOverlayVisible && (
           <CheckpointOverlay
             checkpoint={activeCheckpoint}
             onContinue={handleContinueFromOverlay}
             onCloseWithoutComplete={
-              mode === 'builder' ? () => setActiveCheckpoint(null) : undefined
+              mode === 'builder'
+                ? () => {
+                    clearOverlayDelayTimer();
+                    setActiveCheckpoint(null);
+                    setIsOverlayVisible(false);
+                  }
+                : undefined
             }
           />
         )}

@@ -50,7 +50,8 @@ export function CheckpointOverlay({
 
   return (
     <div
-      className="absolute inset-0 z-20 flex items-center justify-center bg-[#141416]/75 p-4 backdrop-blur-md sm:p-6"
+      key={checkpoint.id}
+      className="checkpoint-backdrop-in absolute inset-0 z-20 flex items-center justify-center bg-[#141416]/75 p-4 backdrop-blur-md [perspective:900px] sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`Interactive checkpoint at ${formatTimestamp(checkpoint.timestamp_seconds)}`}
@@ -58,7 +59,7 @@ export function CheckpointOverlay({
       <div
         ref={dialogPanelRef}
         tabIndex={-1}
-        className="max-h-full w-full max-w-xl overflow-y-auto rounded-[12px] border border-white/[0.12] bg-[#1E1E22]/95 p-5 shadow-2xl focus:outline-none sm:p-6"
+        className="checkpoint-fade-in-fwd max-h-full w-full max-w-xl overflow-y-auto rounded-[12px] border border-white/[0.12] bg-[#1E1E22]/95 p-5 shadow-2xl will-change-transform focus:outline-none sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#F4F4F6]/60">
