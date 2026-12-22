@@ -10,6 +10,8 @@ import {
 } from '@/data/store';
 import { formatTimestamp, resolveVideoThumbnailUrl } from '@/utils/media';
 
+const CEFR_ORDER = ['A1', 'A1+', 'A2', 'A2+', 'B1', 'B1+', 'B2', 'B2+', 'C1', 'C2'];
+
 export function PublicCatalogView() {
   const { db, isLoading } = useDatabase();
   const [selectedLevel, setSelectedLevel] = useState<string>('All levels');
@@ -33,19 +35,29 @@ export function PublicCatalogView() {
   }, [db]);
 
   const levels = useMemo(() => {
-    const set = new Set<string>(['A1']);
+    const set = new Set<string>();
     publishedBundles.forEach(({ activity, video }) => {
-      const lvl = activity.level || video.level;
+      const lvl = (activity.level || video.level)?.trim();
       if (lvl) set.add(lvl);
     });
-    return ['All levels', ...Array.from(set).sort()];
+    const sorted = Array.from(set).toSorted((a, b) => {
+      const idxA = CEFR_ORDER.indexOf(a);
+      const idxB = CEFR_ORDER.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b);
+    });
+    return ['All levels', ...sorted];
   }, [publishedBundles]);
 
+  const activeLevel = levels.includes(selectedLevel) ? selectedLevel : 'All levels';
+
   const visibleBundles =
-    selectedLevel === 'All levels'
+    activeLevel === 'All levels'
       ? publishedBundles
       : publishedBundles.filter(
-          (b) => (b.activity.level || b.video.level) === selectedLevel,
+          (b) => (b.activity.level || b.video.level)?.trim() === activeLevel,
         );
 
   return (
@@ -83,10 +95,10 @@ export function PublicCatalogView() {
                   key={lvl}
                   type="button"
                   role="tab"
-                  aria-selected={selectedLevel === lvl}
+                  aria-selected={activeLevel === lvl}
                   onClick={() => setSelectedLevel(lvl)}
                   className={`rounded-[4px] px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] transition-colors whitespace-nowrap shrink-0 ${
-                    selectedLevel === lvl
+                    activeLevel === lvl
                       ? 'bg-[#FF5C35] font-bold text-[#141416]'
                       : 'text-[#F4F4F6]/60 hover:text-white'
                   }`}
