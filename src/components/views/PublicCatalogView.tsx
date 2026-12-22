@@ -159,7 +159,8 @@ export function PublicCatalogView() {
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
-                      {formatTimestamp(video.duration_seconds)}
+                      {formatTimestamp(video.duration_seconds)}{' '}
+                      <span className="normal-case">min</span>
                     </span>
                   </div>
 
