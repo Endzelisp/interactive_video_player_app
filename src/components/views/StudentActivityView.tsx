@@ -222,14 +222,14 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
                             <span className="font-bold tabular-nums text-app-accent-text">
-                              {formatTimestamp(cp.timestamp_seconds)}
+                              Question {idx + 1}
                             </span>
                             <span className={done ? 'text-[color:var(--theme-status-ok)]' : 'text-app-ink/45'}>
                               {done ? 'Completed' : 'Pending'}
                             </span>
                           </div>
                           <p className="line-clamp-2 text-sm font-medium text-app-heading">
-                            {cp.questions[0]?.prompt || `Pause ${idx + 1}`}
+                            {cp.questions[0]?.prompt || `Question ${idx + 1}`}
                           </p>
                           <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-app-ink/50">
                             {firstType ? QUESTION_TYPE_LABELS[firstType] : 'No question'}

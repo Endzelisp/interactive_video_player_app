@@ -604,6 +604,12 @@ export function InteractiveVideoPlayer({
         {activeCheckpoint && isOverlayVisible && (
           <CheckpointOverlay
             checkpoint={activeCheckpoint}
+            questionNumber={
+              Math.max(
+                0,
+                sortedCheckpoints.findIndex((cp) => cp.id === activeCheckpoint.id),
+              ) + 1
+            }
             onContinue={handleContinueFromOverlay}
             isFullscreen={isFullscreen}
             onCloseWithoutComplete={

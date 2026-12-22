@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import type { CheckpointWithQuestions } from '../../types/database';
-import { formatTimestamp } from '../../utils/media';
 import { QuestionRenderer } from './questions/QuestionRenderer';
 
 interface CheckpointOverlayProps {
   checkpoint: CheckpointWithQuestions;
+  questionNumber: number;
   onContinue: () => void;
   onCloseWithoutComplete?: () => void;
   isFullscreen?: boolean;
@@ -15,6 +15,7 @@ interface CheckpointOverlayProps {
 
 export function CheckpointOverlay({
   checkpoint,
+  questionNumber,
   onContinue,
   onCloseWithoutComplete,
   isFullscreen = false,
@@ -58,7 +59,7 @@ export function CheckpointOverlay({
       }`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Interactive checkpoint at ${formatTimestamp(checkpoint.timestamp_seconds)}`}
+      aria-label={`Question ${questionNumber}`}
     >
       <div
         ref={dialogPanelRef}
@@ -68,13 +69,13 @@ export function CheckpointOverlay({
         <div className="mb-3.5 flex items-center justify-between gap-4 border-b border-app-line/[0.08] pb-2.5 sm:mb-4 sm:pb-3">
           <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-app-ink/60">
             <span className="font-bold tabular-nums text-app-accent-text">
-              Pause {formatTimestamp(checkpoint.timestamp_seconds)}
+              Question {questionNumber}
             </span>
             {total > 1 && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">
-                  Question {questionIndex + 1} of {total}
+                  {questionIndex + 1} of {total}
                 </span>
               </>
             )}
@@ -93,7 +94,7 @@ export function CheckpointOverlay({
         {activeQuestion ? (
           <QuestionRenderer
             question={activeQuestion}
-            indexLabel={total > 1 ? `Question ${questionIndex + 1}` : undefined}
+            indexLabel={total > 1 ? `Part ${questionIndex + 1}` : undefined}
             onValidated={() => {}}
             actionButtonLabel={hasNext ? 'Next question' : 'Continue video'}
             onPrimaryAction={handlePrimaryAction}
