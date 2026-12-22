@@ -19,6 +19,7 @@ export interface DevTheme {
     '--theme-status-ok': string;
     '--theme-status-warn': string;
     '--theme-status-danger': string;
+    '--theme-overlay-backdrop': string;
   };
 }
 
@@ -48,6 +49,7 @@ export const DEV_THEMES: DevTheme[] = [
       '--theme-status-ok': '#34D399',
       '--theme-status-warn': '#FBBF24',
       '--theme-status-danger': '#F87171',
+      '--theme-overlay-backdrop': 'rgba(0, 0, 0, 0.65)',
     },
   },
   {
@@ -72,6 +74,32 @@ export const DEV_THEMES: DevTheme[] = [
       '--theme-status-ok': '#047857',
       '--theme-status-warn': '#92400E',
       '--theme-status-danger': '#991B1B',
+      '--theme-overlay-backdrop': 'rgba(0, 0, 0, 0.65)',
+    },
+  },
+  {
+    id: 'focus-indigo',
+    name: 'Focus Indigo',
+    colorScheme: 'light',
+    swatches: ['#1E3A8A', '#F97316', '#F8FAFC', '#FFFFFF', '#0F172A'],
+    vars: {
+      '--theme-bg': '#F8FAFC',
+      '--theme-surface': '#FFFFFF',
+      '--theme-surface-2': '#E2E8F0',
+      '--theme-ink': '#0F172A',
+      '--theme-heading': '#1E3A8A',
+      '--theme-accent': '#F97316',
+      '--theme-accent-hover': '#EA580C',
+      '--theme-accent-ink': '#0F172A',
+      '--theme-accent-text': '#1E3A8A',
+      '--theme-line': '#0F172A',
+      '--theme-bg-gradient':
+        'radial-gradient(ellipse 85% 55% at 16% 6%, rgba(30, 58, 138, 0.06) 0%, rgba(248, 250, 252, 0.4) 48%, transparent 78%), radial-gradient(ellipse 70% 50% at 88% 92%, rgba(249, 115, 22, 0.04) 0%, transparent 75%), linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 55%, #F1F5F9 100%)',
+      '--theme-grain-opacity': '0.025',
+      '--theme-status-ok': '#059669',
+      '--theme-status-warn': '#B45309',
+      '--theme-status-danger': '#DC2626',
+      '--theme-overlay-backdrop': 'rgba(15, 23, 42, 0.85)',
     },
   },
 ];

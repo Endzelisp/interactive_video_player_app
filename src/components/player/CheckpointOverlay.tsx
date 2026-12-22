@@ -51,7 +51,7 @@ export function CheckpointOverlay({
   return (
     <div
       key={checkpoint.id}
-      className="checkpoint-backdrop-in absolute inset-0 z-20 flex items-center justify-center bg-black/65 p-4 backdrop-blur-md [perspective:900px] sm:p-6"
+      className="checkpoint-backdrop-in absolute inset-0 z-20 flex items-center justify-center bg-[var(--theme-overlay-backdrop)] p-4 backdrop-blur-md [perspective:900px] sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`Interactive checkpoint at ${formatTimestamp(checkpoint.timestamp_seconds)}`}
