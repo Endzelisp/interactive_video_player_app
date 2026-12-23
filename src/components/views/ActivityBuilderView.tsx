@@ -13,6 +13,7 @@ import {
   Loader2,
   Plus,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
 import { buildActivityBundle } from '@/data/store';
@@ -27,6 +28,8 @@ import {
 import { formatDurationLabel } from '@/components/ui/DurationLabel';
 import { formatTimestamp, generateId } from '@/utils/media';
 import { InteractiveVideoPlayer } from '@/components/player/InteractiveVideoPlayer';
+import { MarkdownImportModal } from '@/components/modals/MarkdownImportModal';
+import type { ImportedCheckpointDraft } from '@/utils/markdownImport';
 
 interface DraftQuestion extends Omit<CheckpointQuestionRow, 'checkpoint_id'> {}
 
@@ -159,6 +162,8 @@ export function ActivityBuilderView({
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   // Sync default video once Supabase catalog finishes loading for new activities
   useEffect(() => {
@@ -392,9 +397,51 @@ export function ActivityBuilderView({
     setSelectedQuestionIdx(0);
   };
 
+  const handleImportCheckpoints = (
+    imported: ImportedCheckpointDraft[],
+    mode: 'merge' | 'replace',
+    importedQuestionCount: number,
+  ) => {
+    setError(null);
+    setSavedSlug(null);
+
+    if (mode === 'replace' || checkpoints.length === 0) {
+      setCheckpoints(imported);
+    } else {
+      const merged = checkpoints.map((cp) => ({
+        ...cp,
+        questions: [...cp.questions],
+      }));
+      for (const nextCp of imported) {
+        const match = merged.find(
+          (existing) =>
+            Math.abs(existing.timestamp_seconds - nextCp.timestamp_seconds) < 0.01,
+        );
+        if (match) {
+          match.questions.push(...nextCp.questions);
+        } else {
+          merged.push(nextCp);
+        }
+      }
+      merged.sort((a, b) => a.timestamp_seconds - b.timestamp_seconds);
+      setCheckpoints(merged);
+    }
+
+    if (imported[0]) {
+      setSelectedCheckpointId(imported[0].id);
+      setSelectedQuestionIdx(0);
+    }
+
+    const actionWord = mode === 'replace' || checkpoints.length === 0 ? 'Loaded' : 'Added';
+    setImportNotice(
+      `${actionWord} ${importedQuestionCount} question${importedQuestionCount === 1 ? '' : 's'} across ${imported.length} pause${imported.length === 1 ? '' : 's'}. Review them on the timeline and click Save activity when ready.`,
+    );
+  };
+
   const handleSave = async () => {
     setError(null);
     setSavedSlug(null);
+    setImportNotice(null);
 
     if (!title.trim()) {
       setError('Please enter a title for this activity.');
@@ -593,6 +640,25 @@ export function ActivityBuilderView({
         </div>
       )}
 
+      {importNotice && (
+        <div
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-app-accent/35 bg-app-accent/10 px-4 py-3 text-sm text-app-heading"
+          role="status"
+        >
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-app-accent-text" aria-hidden="true" />
+            <span>{importNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportNotice(null)}
+            className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-app-accent-text underline decoration-dotted underline-offset-4 hover:opacity-80 whitespace-nowrap shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
         <section className="flex flex-col gap-5 lg:col-span-7">
           <div className="flex flex-col gap-3 rounded-xl border border-app-line/[0.08] bg-app-surface p-4 sm:flex-row sm:items-end sm:justify-between">
@@ -648,31 +714,51 @@ export function ActivityBuilderView({
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-app-line/[0.08] bg-app-surface px-4 py-3">
                 <p className="text-xs text-app-ink/60">
-                  Pause the video on the exact second and add an interactive checkpoint.
+                  Pause on the exact second or import questions from a Markdown file.
                 </p>
-                <button
-                  type="button"
-                  onClick={handleAddCheckpointAtCurrent}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] bg-app-accent px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-app-accent-ink transition-colors hover:bg-app-accent-hover whitespace-nowrap shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add pause at{' '}
-                  <span className="tabular-nums">
-                    {formatTimestamp(currentPlayhead)}
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsImportOpen(true)}
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] border border-app-line/[0.14] bg-app-bg px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-app-ink transition-colors hover:border-app-line/30 hover:text-app-heading whitespace-nowrap shrink-0"
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    Import Markdown
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddCheckpointAtCurrent}
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] bg-app-accent px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-app-accent-ink transition-colors hover:bg-app-accent-hover whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add pause at{' '}
+                    <span className="tabular-nums">
+                      {formatTimestamp(currentPlayhead)}
+                    </span>
+                  </button>
+                </div>
               </div>
             </>
           ) : (
-            <div className="rounded-xl border border-dashed border-app-line/[0.18] bg-app-surface p-10 text-center font-mono text-xs leading-relaxed text-app-ink/55">
-              No videos in your library yet. Visit the{' '}
-              <Link
-                href="/admin/videos"
-                className="font-bold text-app-accent-text underline underline-offset-4"
+            <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-app-line/[0.18] bg-app-surface p-10 text-center font-mono text-xs leading-relaxed text-app-ink/55">
+              <p>
+                No videos in your library yet. Visit the{' '}
+                <Link
+                  href="/admin/videos"
+                  className="font-bold text-app-accent-text underline underline-offset-4"
+                >
+                  video library
+                </Link>{' '}
+                to upload your first video.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsImportOpen(true)}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] border border-app-line/[0.14] bg-app-bg px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-app-ink transition-colors hover:border-app-line/30 hover:text-app-heading whitespace-nowrap shrink-0"
               >
-                video library
-              </Link>{' '}
-              to upload your first video.
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                Import Markdown
+              </button>
             </div>
           )}
 
@@ -1057,6 +1143,15 @@ export function ActivityBuilderView({
           </section>
         </aside>
       </div>
+
+      <MarkdownImportModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        existingCheckpointCount={checkpoints.length}
+        videoTitle={selectedVideo?.title}
+        videoDurationSeconds={selectedVideo?.duration_seconds}
+        onImport={handleImportCheckpoints}
+      />
     </main>
   );
 }
