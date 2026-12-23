@@ -25,7 +25,7 @@ import {
   type QuestionType,
 } from '@/types/database';
 import { formatDurationLabel } from '@/components/ui/DurationLabel';
-import { formatTimestamp, generateId, slugify } from '@/utils/media';
+import { formatTimestamp, generateId } from '@/utils/media';
 import { InteractiveVideoPlayer } from '@/components/player/InteractiveVideoPlayer';
 
 interface DraftQuestion extends Omit<CheckpointQuestionRow, 'checkpoint_id'> {}
@@ -103,7 +103,6 @@ export function ActivityBuilderView({
 
   const [initializedFor, setInitializedFor] = useState<string>(activityId || 'new');
   const [title, setTitle] = useState(existingBundle?.activity.title || '');
-  const [slug, setSlug] = useState(existingBundle?.activity.slug || '');
   const [description, setDescription] = useState(
     existingBundle?.activity.description || '',
   );
@@ -179,7 +178,6 @@ export function ActivityBuilderView({
   useEffect(() => {
     if (activityId && existingBundle && initializedFor !== `hydrated-${activityId}`) {
       setTitle(existingBundle.activity.title);
-      setSlug(existingBundle.activity.slug);
       setDescription(existingBundle.activity.description || '');
       setLanguage(normalizeLanguage(existingBundle.activity.language));
       setLevel(normalizeLevel(existingBundle.activity.level));
@@ -208,12 +206,6 @@ export function ActivityBuilderView({
   }, [activityId, existingBundle, initializedFor]);
 
   const selectedVideo = db.videos.find((v) => v.id === videoId) || null;
-
-  useEffect(() => {
-    if (!existingBundle) {
-      setSlug(slugify(title));
-    }
-  }, [title, existingBundle]);
 
   const selectedCheckpoint =
     checkpoints.find((cp) => cp.id === selectedCheckpointId) || null;
@@ -454,7 +446,6 @@ export function ActivityBuilderView({
       const result = await saveActivity({
         id: existingBundle?.activity.id,
         title,
-        slug: slug || title,
         video_id: selectedVideo.id,
         description: description || null,
         language: language || null,
@@ -468,7 +459,6 @@ export function ActivityBuilderView({
         return;
       }
 
-      setSlug(result.activity.slug);
       setSavedSlug(result.activity.slug);
     } finally {
       setIsSaving(false);

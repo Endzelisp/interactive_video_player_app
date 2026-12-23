@@ -55,7 +55,8 @@ export const INITIAL_SEED: SeedPayload = {
   activities: [
     {
       id: 'act-cafe-polite-orders',
-      slug: 'cafe-polite-requests-b1',
+      short_id: 'c7f2k9',
+      slug: 'cafe-polite-requests-b1-c7f2k9',
       video_id: 'vid-cafe-conversation',
       title: 'Making Polite Requests at a Café',
       is_published: true,
@@ -67,7 +68,8 @@ export const INITIAL_SEED: SeedPayload = {
     },
     {
       id: 'act-station-platforms',
-      slug: 'train-station-directions-a2',
+      short_id: 's4t8m2',
+      slug: 'train-station-directions-a2-s4t8m2',
       video_id: 'vid-station-directions',
       title: 'Navigating a Busy Train Station',
       is_published: true,
@@ -79,7 +81,8 @@ export const INITIAL_SEED: SeedPayload = {
     },
     {
       id: 'act-bakery-idioms',
-      slug: 'morning-bakery-checkout-b2',
+      short_id: 'b9k3p5',
+      slug: 'morning-bakery-checkout-b2-b9k3p5',
       video_id: 'vid-bakery-morning',
       title: 'Morning Bakery Small Talk & Idioms',
       is_published: true,
@@ -91,7 +94,8 @@ export const INITIAL_SEED: SeedPayload = {
     },
     {
       id: 'act-cafe-follow-up',
-      slug: 'cafe-phrasal-verbs-practice-b1',
+      short_id: 'p2v6x8',
+      slug: 'cafe-phrasal-verbs-practice-b1-p2v6x8',
       video_id: 'vid-cafe-conversation',
       title: 'Phrasal Verbs & Making Plans (Draft)',
       is_published: false,

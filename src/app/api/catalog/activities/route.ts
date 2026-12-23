@@ -5,10 +5,12 @@ import {
   isUuid,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase/server';
-import { slugify } from '@/utils/media';
+import { buildActivitySlug, generateShortId } from '@/utils/media';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const MAX_SHORT_ID_ATTEMPTS = 10;
 
 const VALID_QUESTION_TYPES = new Set([
   'true_false',
@@ -48,29 +50,25 @@ interface UpsertActivityBody {
   checkpoints?: unknown;
 }
 
-async function resolveUniqueSlug(
+async function allocateUniqueShortId(
   supabase: NonNullable<ReturnType<typeof getSupabaseServerClient>>,
-  desired: string,
-  excludeId?: string,
 ): Promise<string> {
-  const base = slugify(desired) || `activity-${Date.now().toString(36)}`;
-  const { data } = await supabase
-    .from('activities')
-    .select('id, slug')
-    .like('slug', `${base}%`);
+  for (let attempt = 0; attempt < MAX_SHORT_ID_ATTEMPTS; attempt += 1) {
+    const candidate = generateShortId();
+    const { data, error } = await supabase
+      .from('activities')
+      .select('id')
+      .eq('short_id', candidate)
+      .maybeSingle();
 
-  const taken = new Set(
-    (data ?? [])
-      .filter((row) => !excludeId || row.id !== excludeId)
-      .map((row) => row.slug),
-  );
-
-  if (!taken.has(base)) return base;
-  let counter = 2;
-  while (taken.has(`${base}-${counter}`)) {
-    counter += 1;
+    if (error) {
+      throw new Error(error.message || 'Could not verify short ID uniqueness.');
+    }
+    if (!data) {
+      return candidate;
+    }
   }
-  return `${base}-${counter}`;
+  throw new Error('Could not generate a unique short link ID. Please try again.');
 }
 
 export async function POST(request: Request) {
@@ -88,7 +86,6 @@ export async function POST(request: Request) {
 
   const existingId = isUuid(body.id) ? body.id : undefined;
   const title = typeof body.title === 'string' ? body.title.trim() : '';
-  const requestedSlug = typeof body.slug === 'string' ? body.slug.trim() : '';
   const videoId = typeof body.video_id === 'string' ? body.video_id.trim() : '';
   const description =
     typeof body.description === 'string' && body.description.trim()
@@ -262,19 +259,34 @@ export async function POST(request: Request) {
     (a, b) => a.timestamp_seconds - b.timestamp_seconds,
   );
 
-  const uniqueSlug = await resolveUniqueSlug(
-    supabase,
-    requestedSlug || title,
-    existingId,
-  );
-
   let savedActivity;
   if (existingId) {
+    const { data: existingRow, error: existingErr } = await supabase
+      .from('activities')
+      .select('id, short_id')
+      .eq('id', existingId)
+      .maybeSingle();
+
+    if (existingErr) {
+      return NextResponse.json(
+        { error: existingErr.message || 'Could not load existing activity.' },
+        { status: 500 },
+      );
+    }
+    if (!existingRow) {
+      return NextResponse.json(
+        { error: 'Activity not found in Supabase.' },
+        { status: 404 },
+      );
+    }
+
+    // Keep short_id immutable so previously shared links keep resolving forever.
+    const nextSlug = buildActivitySlug(title, existingRow.short_id);
     const { data, error } = await supabase
       .from('activities')
       .update({
         title,
-        slug: uniqueSlug,
+        slug: nextSlug,
         video_id: videoId,
         description,
         language,
@@ -283,7 +295,7 @@ export async function POST(request: Request) {
       })
       .eq('id', existingId)
       .select(
-        'id, slug, video_id, title, is_published, description, language, level, created_at',
+        'id, short_id, slug, video_id, title, is_published, description, language, level, created_at',
       )
       .single();
 
@@ -308,29 +320,58 @@ export async function POST(request: Request) {
       );
     }
   } else {
-    const { data, error } = await supabase
-      .from('activities')
-      .insert({
-        title,
-        slug: uniqueSlug,
-        video_id: videoId,
-        description,
-        language,
-        level,
-        is_published: isPublished,
-      })
-      .select(
-        'id, slug, video_id, title, is_published, description, language, level, created_at',
-      )
-      .single();
+    let lastError: string | null = null;
+    for (let attempt = 0; attempt < MAX_SHORT_ID_ATTEMPTS; attempt += 1) {
+      let shortId: string;
+      try {
+        shortId = await allocateUniqueShortId(supabase);
+      } catch (err) {
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : 'Could not generate short link ID.' },
+          { status: 500 },
+        );
+      }
 
-    if (error || !data) {
+      const nextSlug = buildActivitySlug(title, shortId);
+      const { data, error } = await supabase
+        .from('activities')
+        .insert({
+          short_id: shortId,
+          title,
+          slug: nextSlug,
+          video_id: videoId,
+          description,
+          language,
+          level,
+          is_published: isPublished,
+        })
+        .select(
+          'id, short_id, slug, video_id, title, is_published, description, language, level, created_at',
+        )
+        .single();
+
+      if (!error && data) {
+        savedActivity = data;
+        break;
+      }
+
+      if (error?.code === '23505') {
+        lastError = error.message;
+        continue;
+      }
+
       return NextResponse.json(
         { error: error?.message || 'Could not create activity in Supabase.' },
         { status: 500 },
       );
     }
-    savedActivity = data;
+
+    if (!savedActivity) {
+      return NextResponse.json(
+        { error: lastError || 'Could not create a unique short link ID. Please try again.' },
+        { status: 500 },
+      );
+    }
   }
 
   const checkpointRows = normalizedCheckpoints.map((cp, index) => ({

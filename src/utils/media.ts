@@ -13,6 +13,10 @@ export function formatTimestampPrecise(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(wholeSecs).padStart(2, '0')}`;
 }
 
+export const SHORT_ID_LENGTH = 6;
+export const SHORT_ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+export const SHORT_ID_REGEX = /^[a-z0-9]{6}$/;
+
 export function slugify(input: string): string {
   return input
     .toLowerCase()
@@ -20,7 +24,46 @@ export function slugify(input: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 72);
+    .slice(0, 72)
+    .replace(/-+$/g, '');
+}
+
+export function extractShortId(rawParam: string): string | null {
+  const normalized = rawParam.trim().toLowerCase();
+  if (!normalized) return null;
+  if (SHORT_ID_REGEX.test(normalized)) {
+    return normalized;
+  }
+  const lastDash = normalized.lastIndexOf('-');
+  if (lastDash === -1) return null;
+  const candidate = normalized.slice(lastDash + 1);
+  return SHORT_ID_REGEX.test(candidate) ? candidate : null;
+}
+
+export function buildActivitySlug(title: string, shortId: string): string {
+  const normalizedId = shortId.trim().toLowerCase();
+  const base = slugify(title) || 'activity';
+  return `${base}-${normalizedId}`;
+}
+
+export function generateShortId(): string {
+  const alphabetLen = SHORT_ID_ALPHABET.length;
+  // Largest multiple of alphabetLen <= 256 to avoid modulo bias.
+  const maxValidByte = 256 - (256 % alphabetLen);
+  const buffer = new Uint8Array(16);
+  let result = '';
+
+  while (result.length < SHORT_ID_LENGTH) {
+    globalThis.crypto.getRandomValues(buffer);
+    for (let i = 0; i < buffer.length && result.length < SHORT_ID_LENGTH; i += 1) {
+      const byte = buffer[i];
+      if (byte < maxValidByte) {
+        result += SHORT_ID_ALPHABET[byte % alphabetLen];
+      }
+    }
+  }
+
+  return result;
 }
 
 export function generateId(prefix: string): string {

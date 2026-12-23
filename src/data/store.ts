@@ -7,7 +7,7 @@ import type {
   CheckpointWithQuestions,
   VideoRow,
 } from '../types/database';
-import { generateId, slugify } from '../utils/media';
+import { buildActivitySlug, generateId, generateShortId } from '../utils/media';
 
 const STORAGE_KEY = 'linguaframe_mvp_db_v2';
 
@@ -114,27 +114,21 @@ export function getActivityQuestionCount(db: SeedPayload, activityId: string): n
   return db.questions.filter((q) => cpIds.has(q.checkpoint_id)).length;
 }
 
-export function ensureUniqueSlug(
-  db: SeedPayload,
-  desiredSlug: string,
-  excludeActivityId?: string,
-): string {
-  const base = slugify(desiredSlug) || `activity-${Date.now().toString(36)}`;
+export function ensureUniqueShortId(db: SeedPayload, excludeActivityId?: string): string {
   const taken = new Set(
-    db.activities.filter((a) => a.id !== excludeActivityId).map((a) => a.slug),
+    db.activities.filter((a) => a.id !== excludeActivityId).map((a) => a.short_id),
   );
-  if (!taken.has(base)) return base;
-  let counter = 2;
-  while (taken.has(`${base}-${counter}`)) {
-    counter += 1;
+  let candidate = generateShortId();
+  while (taken.has(candidate)) {
+    candidate = generateShortId();
   }
-  return `${base}-${counter}`;
+  return candidate;
 }
 
 export interface UpsertActivityPayload {
   id?: string;
   title: string;
-  slug: string;
+  slug?: string;
   video_id: string;
   description: string | null;
   language: string | null;
@@ -155,13 +149,14 @@ export function upsertActivity(
   const existingIdx = payload.id
     ? db.activities.findIndex((a) => a.id === payload.id)
     : -1;
-  const activityId =
-    existingIdx >= 0 ? db.activities[existingIdx].id : payload.id || generateId('act');
-
-  const safeSlug = ensureUniqueSlug(db, payload.slug || payload.title, activityId);
+  const existing = existingIdx >= 0 ? db.activities[existingIdx] : null;
+  const activityId = existing ? existing.id : payload.id || generateId('act');
+  const shortId = existing ? existing.short_id : ensureUniqueShortId(db, activityId);
+  const safeSlug = buildActivitySlug(payload.title, shortId);
 
   const savedActivity: ActivityRow = {
     id: activityId,
+    short_id: shortId,
     slug: safeSlug,
     video_id: payload.video_id,
     title: payload.title.trim(),
@@ -169,7 +164,7 @@ export function upsertActivity(
     description: payload.description?.trim() || null,
     language: payload.language?.trim() || null,
     level: payload.level?.trim() || null,
-    created_at: existingIdx >= 0 ? db.activities[existingIdx].created_at : now,
+    created_at: existing ? existing.created_at : now,
   };
 
   const nextActivities =

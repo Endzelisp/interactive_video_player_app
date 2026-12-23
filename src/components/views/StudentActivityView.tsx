@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Circle, ListChecks, Pencil, PlayCircle } from 'lucide-react';
 import { useDatabase } from '@/components/providers/DatabaseProvider';
 import { buildActivityBundle } from '@/data/store';
 import { DurationLabel } from '@/components/ui/DurationLabel';
 import { QUESTION_TYPE_LABELS } from '@/types/database';
+import { extractShortId } from '@/utils/media';
 import { InteractiveVideoPlayer } from '@/components/player/InteractiveVideoPlayer';
 
 interface StudentActivityViewProps {
@@ -17,10 +18,22 @@ export function StudentActivityView({ slug }: StudentActivityViewProps) {
   const { db, isLoading } = useDatabase();
 
   const bundle = useMemo(() => {
-    const activity = db.activities.find((a) => a.slug === slug);
+    const shortId = extractShortId(slug);
+    if (!shortId) return null;
+    const activity = db.activities.find((a) => a.short_id?.toLowerCase() === shortId);
     if (!activity) return null;
     return buildActivityBundle(db, activity);
   }, [db, slug]);
+
+  // Normalize outdated title prefixes or bare short codes silently without reload.
+  useEffect(() => {
+    if (!bundle || typeof window === 'undefined') return;
+    const canonicalSlug = bundle.activity.slug;
+    if (canonicalSlug && slug !== canonicalSlug) {
+      const nextUrl = `/activity/${encodeURIComponent(canonicalSlug)}${window.location.search}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [bundle, slug]);
 
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [playbackMode, setPlaybackMode] = useState<'interactive' | 'watch_only'>('interactive');

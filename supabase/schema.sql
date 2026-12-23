@@ -40,10 +40,11 @@ create index if not exists idx_videos_created_at
   on public.videos (created_at desc);
 
 -- -----------------------------------------------------------------------------
--- 3. Actividades (enlace dinámico público vía slug)
+-- 3. Actividades (enlace dinámico público vía {titulo}-{short_id})
 -- -----------------------------------------------------------------------------
 create table if not exists public.activities (
   id uuid primary key default gen_random_uuid(),
+  short_id text not null unique check (short_id ~ '^[a-z0-9]{6}$'),
   slug text not null unique check (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
   video_id uuid not null references public.videos (id) on delete restrict,
   title text not null check (char_length(trim(title)) > 0),

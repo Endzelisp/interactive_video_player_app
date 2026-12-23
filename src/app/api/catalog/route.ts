@@ -24,7 +24,7 @@ export async function GET() {
       supabase
         .from('activities')
         .select(
-          'id, slug, video_id, title, is_published, description, language, level, created_at',
+          'id, short_id, slug, video_id, title, is_published, description, language, level, created_at',
         )
         .order('created_at', { ascending: false }),
       supabase

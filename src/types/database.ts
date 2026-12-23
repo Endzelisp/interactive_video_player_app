@@ -28,6 +28,7 @@ export interface VideoRow {
 
 export interface ActivityRow {
   id: string;
+  short_id: string;
   slug: string;
   video_id: string;
   title: string;
