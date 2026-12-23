@@ -27,15 +27,23 @@ const spaceMono = Space_Mono({
   display: 'swap',
 });
 
+const SHARE_TITLE = 'Lana English — Interactive Video Platform';
+const SHARE_DESCRIPTION =
+  'Practice your listening skills, test yourself with questions, and enjoy learning English with your teacher, Lana! 🎧✨';
+
 export const metadata: Metadata = {
-  title: 'Lana English — Interactive Video Platform',
-  description:
-    'An interactive video platform for English classes featuring ImageKit-hosted videos, exact timestamp pauses, and shareable student activities.',
+  title: SHARE_TITLE,
+  description: SHARE_DESCRIPTION,
   openGraph: {
-    title: 'Lana English — Interactive Video Platform',
-    description:
-      'Manage a reusable ImageKit video library, build timestamped interactive checkpoints, and share public activity links with your students.',
+    title: SHARE_TITLE,
+    description: SHARE_DESCRIPTION,
+    siteName: 'Lana English',
     type: 'website',
+  },
+  twitter: {
+    card: 'summary',
+    title: SHARE_TITLE,
+    description: SHARE_DESCRIPTION,
   },
 };
 
