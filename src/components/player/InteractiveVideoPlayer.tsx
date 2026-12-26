@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
+  Loader2,
   Maximize,
   Minimize,
   Pause,
@@ -85,6 +86,7 @@ export function InteractiveVideoPlayer({
   const isMutedRef = useRef<boolean>(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(Math.max(1, video.duration_seconds || 60));
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -189,6 +191,7 @@ export function InteractiveVideoPlayer({
   useEffect(() => {
     clearOverlayDelayTimer();
     setIsPlaying(false);
+    setIsBuffering(false);
     setCurrentTime(0);
     setDuration(Math.max(1, video.duration_seconds || 60));
     setActiveCheckpoint(null);
@@ -271,6 +274,7 @@ export function InteractiveVideoPlayer({
 
   const pauseAll = useCallback(() => {
     setIsPlaying(false);
+    setIsBuffering(false);
     if (videoElRef.current && !videoElRef.current.paused) {
       videoElRef.current.pause();
     }
@@ -286,8 +290,12 @@ export function InteractiveVideoPlayer({
     }
     setIsPlaying(true);
     if (videoElRef.current) {
+      if (videoElRef.current.readyState < 3) {
+        setIsBuffering(true);
+      }
       videoElRef.current.play().catch(() => {
         setIsPlaying(false);
+        setIsBuffering(false);
       });
     }
   }, [activeCheckpoint, currentTime, duration]);
@@ -536,27 +544,60 @@ export function InteractiveVideoPlayer({
         }`}
       >
         {useHtml5Video ? (
-          <video
-            ref={videoElRef}
-            src={playableUrl || undefined}
-            poster={posterUrl || undefined}
-            muted={isMuted}
-            playsInline
-            preload="metadata"
-            onLoadedMetadata={(e) => {
-              const realDuration = e.currentTarget.duration;
-              if (Number.isFinite(realDuration) && realDuration > 0) {
-                setDuration(realDuration);
-              }
-            }}
-            onTimeUpdate={handleHtml5TimeUpdate}
-            onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
-            onEnded={() => setIsPlaying(false)}
-            onError={() => setVideoFailed(true)}
-            onDoubleClick={handleToggleFullscreen}
-            className="h-full w-full bg-black object-contain"
-          />
+          <>
+            <video
+              ref={videoElRef}
+              src={playableUrl || undefined}
+              poster={posterUrl || undefined}
+              muted={isMuted}
+              playsInline
+              preload="auto"
+              onLoadedMetadata={(e) => {
+                const realDuration = e.currentTarget.duration;
+                if (Number.isFinite(realDuration) && realDuration > 0) {
+                  setDuration(realDuration);
+                }
+              }}
+              onCanPlay={() => setIsBuffering(false)}
+              onPlaying={() => {
+                setIsPlaying(true);
+                setIsBuffering(false);
+              }}
+              onWaiting={() => {
+                if (!videoElRef.current?.paused) {
+                  setIsBuffering(true);
+                }
+              }}
+              onSeeked={() => setIsBuffering(false)}
+              onTimeUpdate={handleHtml5TimeUpdate}
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => {
+                setIsPlaying(false);
+                setIsBuffering(false);
+              }}
+              onEnded={() => {
+                setIsPlaying(false);
+                setIsBuffering(false);
+              }}
+              onError={() => {
+                setIsBuffering(false);
+                setVideoFailed(true);
+              }}
+              onDoubleClick={handleToggleFullscreen}
+              className="h-full w-full bg-black object-contain"
+            />
+            {isBuffering && !activeCheckpoint && (
+              <div
+                className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35"
+                role="status"
+                aria-label="Buffering video"
+              >
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-black/65 text-white">
+                  <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+                </span>
+              </div>
+            )}
+          </>
         ) : (
           <div
             className="relative h-full w-full cursor-pointer select-none overflow-hidden bg-slate-900"

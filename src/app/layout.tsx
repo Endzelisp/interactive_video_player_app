@@ -53,6 +53,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${spaceGrotesk.variable} ${inter.variable} ${spaceMono.variable}`}
     >
+      <head>
+        <link rel="dns-prefetch" href="https://storage.yandexcloud.net" />
+        <link rel="preconnect" href="https://storage.yandexcloud.net" />
+      </head>
       <body className="bg-app-bg text-app-ink antialiased selection:bg-app-accent selection:text-app-accent-ink">
         <DatabaseProvider>
           <div className="flex min-h-screen flex-col">
