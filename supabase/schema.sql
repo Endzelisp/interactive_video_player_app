@@ -1,6 +1,6 @@
 -- =============================================================================
 -- LinguaFrame — Esquema inicial para Supabase (PostgreSQL)
--- Modelo normalizado con catálogo reutilizable de videos alojados en ImageKit
+-- Modelo normalizado con catálogo reutilizable de videos en Yandex Cloud Object Storage
 -- =============================================================================
 
 create extension if not exists "pgcrypto";
@@ -20,17 +20,20 @@ begin
 end $$;
 
 -- -----------------------------------------------------------------------------
--- 2. Catálogo reutilizable de videos (ImageKit)
+-- 2. Catálogo reutilizable de videos (Yandex Cloud Object Storage / S3)
 -- -----------------------------------------------------------------------------
 create table if not exists public.videos (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(trim(title)) > 0),
-  imagekit_file_id text not null unique,
-  imagekit_path text not null,
-  video_url text not null check (video_url ~ '^https://ik\.imagekit\.io/'),
+  storage_provider text not null default 'yandex' check (storage_provider in ('yandex')),
+  bucket_name text not null check (char_length(trim(bucket_name)) > 0),
+  object_key text not null unique check (char_length(trim(object_key)) > 0),
+  thumbnail_key text,
+  video_url text not null check (video_url ~ '^https://([a-z0-9-]+\.)?storage\.yandexcloud\.net/'),
   duration_seconds numeric(10, 2) not null check (duration_seconds > 0),
-  -- Columnas opcionales útiles para catálogo y vistas previas:
-  thumbnail_url text,
+  thumbnail_url text check (
+    thumbnail_url is null or thumbnail_url ~ '^https://([a-z0-9-]+\.)?storage\.yandexcloud\.net/'
+  ),
   language text,
   level text,
   created_at timestamptz not null default now()

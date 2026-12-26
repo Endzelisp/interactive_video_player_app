@@ -1,0 +1,18 @@
+grpcurl \
+  -H "Authorization: Bearer ${YC_TOKEN}" \
+  -d '{
+  "name": "yandex-video-storage",
+  "folder_id": "b1gv7cp001ugs2cp8ilt",
+  "default_storage_class": "STANDARD",
+  "max_size": "53687091200",
+  "anonymous_access_flags": {
+    "read": false,
+    "list": false,
+    "config_read": false
+  },
+  "tags": [],
+  "versioning": "VERSIONING_DISABLED",
+  "disabled_statickey_auth": false
+}' \
+  storage.api.cloud.yandex.net:443 \
+  yandex.cloud.storage.v1.BucketService/Create

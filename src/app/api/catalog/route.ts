@@ -18,7 +18,7 @@ export async function GET() {
       supabase
         .from('videos')
         .select(
-          'id, title, imagekit_file_id, imagekit_path, video_url, duration_seconds, thumbnail_url, language, level, created_at',
+          'id, title, storage_provider, bucket_name, object_key, thumbnail_key, video_url, duration_seconds, thumbnail_url, language, level, created_at',
         )
         .order('created_at', { ascending: false }),
       supabase

@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import {
+  deleteYandexObjects,
+  getYandexStorageConfig,
+  yandexNotConfiguredResponse,
+} from '@/lib/storage/yandex';
+import {
   getSupabaseServerClient,
   isUuid,
   supabaseNotConfiguredResponse,
@@ -40,6 +45,45 @@ export async function DELETE(
         error: `This video is linked to ${count} activit${count === 1 ? 'y' : 'ies'}. Remove or reassign those activities first.`,
       },
       { status: 409 },
+    );
+  }
+
+  const { data: videoRow, error: fetchError } = await supabase
+    .from('videos')
+    .select('id, object_key, thumbnail_key')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchError) {
+    return NextResponse.json(
+      { error: fetchError.message || 'Could not load video metadata.' },
+      { status: 500 },
+    );
+  }
+
+  if (!videoRow) {
+    return NextResponse.json({ error: 'Video not found.' }, { status: 404 });
+  }
+
+  const storageConfig = getYandexStorageConfig();
+  if (!storageConfig) {
+    return yandexNotConfiguredResponse();
+  }
+
+  try {
+    await deleteYandexObjects(storageConfig, [
+      videoRow.object_key,
+      videoRow.thumbnail_key,
+    ]);
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error && err.message
+            ? `Could not delete video files from Yandex Cloud: ${err.message}`
+            : 'Could not delete video files from Yandex Cloud.',
+      },
+      { status: 502 },
     );
   }
 

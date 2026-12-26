@@ -20,12 +20,10 @@ import {
 } from '@/data/store';
 import { DurationLabel } from '@/components/ui/DurationLabel';
 import {
-  generateId,
-  getImageKitThumbnailUrl,
+  captureVideoThumbnailBlob,
   isDemoPlaceholderUrl,
   readLocalVideoDuration,
   resolveVideoThumbnailUrl,
-  slugify,
 } from '@/utils/media';
 
 const CEFR_LEVELS = [
@@ -49,39 +47,34 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-interface UploadResponsePayload {
-  id?: string;
-  storage?: 'imagekit' | 'local';
-  imagekit_file_id?: string;
-  imagekit_path?: string;
-  video_url?: string;
+interface PresignResponsePayload {
+  storage_provider?: 'yandex';
+  bucket_name?: string;
+  video?: {
+    object_key: string;
+    upload_url: string;
+    public_url: string;
+    content_type: string;
+  };
+  thumbnail?: {
+    object_key: string;
+    upload_url: string;
+    public_url: string;
+    content_type: string;
+  } | null;
   error?: string;
 }
 
-interface ImageKitAuthPayload {
-  token?: string;
-  expire?: number;
-  signature?: string;
-  publicKey?: string;
-  urlEndpoint?: string;
-  error?: string;
-}
-
-interface ImageKitDirectUploadResponse {
-  fileId?: string;
-  filePath?: string;
-  url?: string;
-  message?: string;
-}
-
-function sendFormDataWithProgress<T>(
+function putFileWithProgress(
   url: string,
-  formData: FormData,
+  body: Blob,
+  contentType: string,
   onProgress: (pct: number) => void,
-): Promise<{ status: number; payload: T | null; rawText: string }> {
+): Promise<{ status: number }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', url);
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', contentType);
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
@@ -91,20 +84,14 @@ function sendFormDataWithProgress<T>(
     };
 
     xhr.onload = () => {
-      let payload: T | null = null;
-      try {
-        payload = JSON.parse(xhr.responseText || '{}') as T;
-      } catch {
-        payload = null;
-      }
-      resolve({ status: xhr.status, payload, rawText: xhr.responseText || '' });
+      resolve({ status: xhr.status });
     };
 
     xhr.onerror = () => {
       reject(new Error('network_error'));
     };
 
-    xhr.send(formData);
+    xhr.send(body);
   });
 }
 
@@ -329,129 +316,89 @@ export function VideoCatalogView() {
     setIsUploading(true);
     setUploadProgress(4);
     try {
-      const duration =
-        detectedDuration ?? (await readLocalVideoDuration(selectedFile));
+      const [duration, thumbnailBlob] = await Promise.all([
+        detectedDuration !== null
+          ? Promise.resolve(detectedDuration)
+          : readLocalVideoDuration(selectedFile),
+        captureVideoThumbnailBlob(selectedFile, 2),
+      ]);
       const parsedDuration = Math.max(1, duration || 60);
 
-      const authRes = await fetch('/api/imagekit/auth', { cache: 'no-store' });
-
-      if (authRes.ok) {
-        const auth = (await authRes.json()) as ImageKitAuthPayload;
-        if (!auth.token || !auth.expire || !auth.signature || !auth.publicKey) {
-          setError('ImageKit returned incomplete upload credentials.');
-          return;
-        }
-
-        const videoId = generateId('vid');
-        const safeSlug = slugify(title) || 'lesson-video';
-        const namePart = selectedFile.name.split('.').pop()?.toLowerCase() || 'mp4';
-        const fileName = `${safeSlug}-${videoId.slice(-8)}.${namePart}`;
-
-        const ikForm = new FormData();
-        ikForm.append('file', selectedFile);
-        ikForm.append('fileName', fileName);
-        ikForm.append('publicKey', auth.publicKey);
-        ikForm.append('signature', auth.signature);
-        ikForm.append('expire', String(auth.expire));
-        ikForm.append('token', auth.token);
-        ikForm.append('folder', '/videos/english');
-        ikForm.append('useUniqueFileName', 'true');
-
-        const { status, payload } =
-          await sendFormDataWithProgress<ImageKitDirectUploadResponse>(
-            'https://upload.imagekit.io/api/v1/files/upload',
-            ikForm,
-            (pct) => setUploadProgress(pct),
-          );
-
-        if (
-          status < 200 ||
-          status >= 300 ||
-          !payload?.fileId ||
-          !payload?.url
-        ) {
-          setError(
-            payload?.message ||
-              `ImageKit upload failed (HTTP ${status}). Please try again.`,
-          );
-          return;
-        }
-
-        const saved = await addVideo({
+      const presignRes = await fetch('/api/storage/presign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           title: title.trim(),
-          imagekit_file_id: payload.fileId,
-          imagekit_path: payload.filePath || `/videos/english/${fileName}`,
-          video_url: payload.url,
-          duration_seconds: parsedDuration,
-          thumbnail_url: getImageKitThumbnailUrl(payload.url, parsedDuration),
-          language: 'English',
-          level,
-        });
+          fileName: selectedFile.name,
+          contentType: selectedFile.type || 'video/mp4',
+          fileSize: selectedFile.size,
+          includeThumbnail: Boolean(thumbnailBlob && thumbnailBlob.size > 0),
+          thumbnailSize: thumbnailBlob?.size || 0,
+        }),
+      });
 
-        if (!saved.ok) {
-          setError(
-            `Video reached ImageKit, but could not be saved in Supabase: ${saved.error}`,
+      const presign = (await presignRes.json().catch(() => ({}))) as PresignResponsePayload;
+      if (!presignRes.ok || !presign.video || !presign.bucket_name) {
+        setError(
+          presign.error ||
+            `Could not authorize video upload (HTTP ${presignRes.status}).`,
+        );
+        return;
+      }
+
+      const videoUpload = await putFileWithProgress(
+        presign.video.upload_url,
+        selectedFile,
+        presign.video.content_type,
+        (pct) => setUploadProgress(Math.max(4, Math.round(pct * 0.88))),
+      );
+
+      if (videoUpload.status < 200 || videoUpload.status >= 300) {
+        setError(
+          `Yandex Cloud rejected the video upload (HTTP ${videoUpload.status}). Please verify bucket CORS and credentials.`,
+        );
+        return;
+      }
+
+      let savedThumbKey: string | null = null;
+      let savedThumbUrl: string | null = null;
+
+      if (thumbnailBlob && presign.thumbnail) {
+        setUploadProgress(92);
+        try {
+          const thumbUpload = await putFileWithProgress(
+            presign.thumbnail.upload_url,
+            thumbnailBlob,
+            presign.thumbnail.content_type,
+            (pct) => setUploadProgress(92 + Math.round(pct * 0.05)),
           );
-          return;
+          if (thumbUpload.status >= 200 && thumbUpload.status < 300) {
+            savedThumbKey = presign.thumbnail.object_key;
+            savedThumbUrl = presign.thumbnail.public_url;
+          }
+        } catch {
+          // Thumbnail failure is non-blocking; video card falls back gracefully.
         }
-
-        setTitle('');
-        setLevel('');
-        clearSelectedFile();
-        setIsUploadModalOpen(false);
-        setFeedback('Video uploaded to ImageKit and saved to your Supabase library.');
-        return;
       }
 
-      if (authRes.status !== 503) {
-        const authErr = (await authRes.json().catch(() => ({}))) as ImageKitAuthPayload;
-        setError(
-          authErr.error ||
-            `Could not authorize video upload (HTTP ${authRes.status}).`,
-        );
-        return;
-      }
-
-      // Fallback to local server storage only when ImageKit is not configured (HTTP 503).
-      const formData = new FormData();
-      formData.append('file', selectedFile);
-      formData.append('title', title.trim());
-
-      const { status, payload } =
-        await sendFormDataWithProgress<UploadResponsePayload>(
-          '/api/videos/upload',
-          formData,
-          (pct) => setUploadProgress(pct),
-        );
-
-      if (
-        status < 200 ||
-        status >= 300 ||
-        !payload?.id ||
-        !payload?.video_url ||
-        !payload?.imagekit_path ||
-        !payload?.imagekit_file_id
-      ) {
-        setError(
-          payload?.error ||
-            `Upload failed (HTTP ${status}). Please try a smaller file or configure ImageKit.`,
-        );
-        return;
-      }
-
+      setUploadProgress(98);
       const saved = await addVideo({
         title: title.trim(),
-        imagekit_file_id: payload.imagekit_file_id,
-        imagekit_path: payload.imagekit_path,
-        video_url: payload.video_url,
+        storage_provider: 'yandex',
+        bucket_name: presign.bucket_name,
+        object_key: presign.video.object_key,
+        thumbnail_key: savedThumbKey,
+        video_url: presign.video.public_url,
         duration_seconds: parsedDuration,
-        thumbnail_url: null,
+        thumbnail_url: savedThumbUrl,
         language: 'English',
         level,
       });
 
       if (!saved.ok) {
-        setError(saved.error);
+        setError(
+          `Video reached Yandex Cloud, but could not be saved in Supabase: ${saved.error}`,
+        );
         return;
       }
 
@@ -459,11 +406,11 @@ export function VideoCatalogView() {
       setLevel('');
       clearSelectedFile();
       setIsUploadModalOpen(false);
-      setFeedback(
-        'Video uploaded and ready to use across activities and shareable links.',
-      );
+      setFeedback('Video uploaded to Yandex Cloud and saved to your library.');
     } catch {
-      setError('Network error while uploading the video. Please try again.');
+      setError(
+        'Network error while uploading to Yandex Cloud. Check your connection and bucket CORS settings.',
+      );
     } finally {
       setIsUploading(false);
       setUploadProgress(0);
@@ -480,9 +427,6 @@ export function VideoCatalogView() {
       if (!result.ok) {
         setDeleteModalError(result.error);
         return;
-      }
-      if (videoToDelete.videoUrl.startsWith('/api/videos/')) {
-        void fetch(videoToDelete.videoUrl, { method: 'DELETE' }).catch(() => {});
       }
       setVideoToDelete(null);
     } finally {
@@ -606,10 +550,7 @@ export function VideoCatalogView() {
               );
               const showThumbImg = Boolean(resolvedThumb) && !failedThumbIds[video.id];
               const isLocalPlayable =
-                localActive ||
-                (Boolean(video.video_url) &&
-                  video.video_url.startsWith('/api/videos/') &&
-                  !isDemoPlaceholderUrl(video.video_url));
+                localActive && !isDemoPlaceholderUrl(video.video_url);
 
               return (
                 <article
@@ -963,7 +904,7 @@ export function VideoCatalogView() {
             <p className="text-sm leading-relaxed text-app-ink/75">
               Are you sure you want to remove{' '}
               <span className="font-semibold text-app-heading">&ldquo;{videoToDelete.title}&rdquo;</span>{' '}
-              from your video library?
+              from your video library and Yandex Cloud storage?
             </p>
 
             {videoToDelete.usageCount > 0 && (

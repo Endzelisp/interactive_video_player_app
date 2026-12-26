@@ -16,8 +16,10 @@ export type CorrectAnswerJson =
 export interface VideoRow {
   id: string;
   title: string;
-  imagekit_file_id: string;
-  imagekit_path: string;
+  storage_provider: 'yandex';
+  bucket_name: string;
+  object_key: string;
+  thumbnail_key: string | null;
   video_url: string;
   duration_seconds: number;
   thumbnail_url: string | null;

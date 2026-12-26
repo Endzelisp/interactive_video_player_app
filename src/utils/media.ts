@@ -84,17 +84,16 @@ const BLOCKED_VIDEO_HOSTS = [
   'tiktok.com',
 ];
 
-export interface ImageKitValidationResult {
+export interface StorageUrlValidationResult {
   valid: boolean;
   error?: string;
   normalizedUrl?: string;
-  extractedPath?: string;
 }
 
-export function validateImageKitUrl(rawUrl: string): ImageKitValidationResult {
+export function validateYandexStorageUrl(rawUrl: string): StorageUrlValidationResult {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
-    return { valid: false, error: 'Please enter a valid ImageKit URL.' };
+    return { valid: false, error: 'Please enter a valid Yandex Cloud storage URL.' };
   }
 
   let parsed: URL;
@@ -104,92 +103,46 @@ export function validateImageKitUrl(rawUrl: string): ImageKitValidationResult {
     return { valid: false, error: 'The URL format is not valid.' };
   }
 
-  const hostname = parsed.hostname.toLowerCase();
+  if (parsed.protocol !== 'https:') {
+    return { valid: false, error: 'The video URL must use HTTPS.' };
+  }
 
+  const hostname = parsed.hostname.toLowerCase();
   if (BLOCKED_VIDEO_HOSTS.some((h) => hostname === h || hostname.endsWith(`.${h}`))) {
     return {
       valid: false,
       error:
-        'YouTube, Vimeo, and other external video embeds are not supported right now. Please use ImageKit-hosted videos only.',
+        'YouTube, Vimeo, and other external video embeds are not supported right now. Please use Yandex Cloud Object Storage videos only.',
     };
   }
 
-  if (hostname !== 'ik.imagekit.io') {
+  const isPathStyle = hostname === 'storage.yandexcloud.net';
+  const isVirtualHost = hostname.endsWith('.storage.yandexcloud.net');
+  if (!isPathStyle && !isVirtualHost) {
     return {
       valid: false,
       error:
-        'The URL must come from your ImageKit domain (https://ik.imagekit.io/...).',
+        'The URL must come from Yandex Cloud Object Storage (https://storage.yandexcloud.net/...).',
     };
   }
 
-  if (parsed.protocol !== 'https:') {
-    return {
-      valid: false,
-      error: 'The ImageKit URL must use HTTPS.',
-    };
-  }
-
-  const pathParts = parsed.pathname.split('/').filter(Boolean);
-  if (pathParts.length < 2) {
-    return {
-      valid: false,
-      error: 'The URL must include your ImageKit ID and the video file path.',
-    };
-  }
-
-  const extractedPath = `/${pathParts.slice(1).join('/')}`;
   return {
     valid: true,
     normalizedUrl: parsed.toString(),
-    extractedPath,
   };
 }
 
 export function isDemoPlaceholderUrl(videoUrl: string): boolean {
-  return videoUrl.startsWith('https://ik.imagekit.io/linguaframe-demo/');
-}
-
-export function getImageKitThumbnailUrl(
-  videoUrl: string | null | undefined,
-  durationSeconds?: number | null,
-): string | null {
-  if (!videoUrl) return null;
-  const trimmed = videoUrl.trim();
-  if (!trimmed || isDemoPlaceholderUrl(trimmed)) return null;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return null;
-  }
-
-  if (parsed.protocol !== 'https:' || parsed.hostname.toLowerCase() !== 'ik.imagekit.io') {
-    return null;
-  }
-
-  const cleanPath = parsed.pathname.replace(/\/+$/, '');
-  if (!cleanPath || cleanPath === '/') return null;
-
-  const offsetSeconds =
-    typeof durationSeconds === 'number' && Number.isFinite(durationSeconds) && durationSeconds <= 2
-      ? 0
-      : 2;
-
-  const basePath = cleanPath.endsWith('/ik-thumbnail.jpg')
-    ? cleanPath
-    : `${cleanPath}/ik-thumbnail.jpg`;
-
-  return `${parsed.origin}${basePath}?tr=so-${offsetSeconds},w-640`;
+  return videoUrl.includes('storage.yandexcloud.net/demo-placeholder/');
 }
 
 export function resolveVideoThumbnailUrl(
   thumbnailUrl: string | null | undefined,
-  videoUrl: string | null | undefined,
-  durationSeconds?: number | null,
+  _videoUrl?: string | null | undefined,
+  _durationSeconds?: number | null,
 ): string | null {
   if (thumbnailUrl && thumbnailUrl.trim()) return thumbnailUrl.trim();
-  return getImageKitThumbnailUrl(videoUrl, durationSeconds);
+  return null;
 }
 
 export function readLocalVideoDuration(file: File): Promise<number> {
@@ -207,6 +160,86 @@ export function readLocalVideoDuration(file: File): Promise<number> {
     probe.onloadedmetadata = () => cleanup(probe.duration);
     probe.onerror = () => cleanup(60);
     probe.src = objectUrl;
+  });
+}
+
+export function captureVideoThumbnailBlob(
+  file: File,
+  offsetSeconds = 2,
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined') {
+      resolve(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+
+    let settled = false;
+    const finish = (blob: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      URL.revokeObjectURL(objectUrl);
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+      resolve(blob);
+    };
+
+    const timeoutId = window.setTimeout(() => finish(null), 8000);
+
+    video.onerror = () => finish(null);
+
+    video.onloadedmetadata = () => {
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      const targetTime =
+        duration > 2.5 ? Math.min(offsetSeconds, duration - 0.5) : Math.max(0, duration * 0.25);
+      try {
+        video.currentTime = targetTime;
+      } catch {
+        finish(null);
+      }
+    };
+
+    video.onseeked = () => {
+      try {
+        const srcW = video.videoWidth;
+        const srcH = video.videoHeight;
+        if (!srcW || !srcH) {
+          finish(null);
+          return;
+        }
+        const maxWidth = 640;
+        const scale = srcW > maxWidth ? maxWidth / srcW : 1;
+        const width = Math.max(1, Math.round(srcW * scale));
+        const height = Math.max(1, Math.round(srcH * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          finish(null);
+          return;
+        }
+        ctx.drawImage(video, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => finish(blob),
+          'image/jpeg',
+          0.82,
+        );
+      } catch {
+        finish(null);
+      }
+    };
+
+    video.src = objectUrl;
   });
 }
 

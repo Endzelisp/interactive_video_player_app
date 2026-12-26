@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
 import {
+  getYandexStorageConfig,
+  isAllowedYandexObjectUrl,
+  isSafeObjectKey,
+} from '@/lib/storage/yandex';
+import {
   getSupabaseServerClient,
   supabaseNotConfiguredResponse,
 } from '@/lib/supabase/server';
@@ -9,8 +14,10 @@ export const dynamic = 'force-dynamic';
 
 interface CreateVideoBody {
   title?: unknown;
-  imagekit_file_id?: unknown;
-  imagekit_path?: unknown;
+  storage_provider?: unknown;
+  bucket_name?: unknown;
+  object_key?: unknown;
+  thumbnail_key?: unknown;
   video_url?: unknown;
   duration_seconds?: unknown;
   thumbnail_url?: unknown;
@@ -31,11 +38,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
   }
 
+  const storageConfig = getYandexStorageConfig();
   const title = typeof body.title === 'string' ? body.title.trim() : '';
-  const imagekitFileId =
-    typeof body.imagekit_file_id === 'string' ? body.imagekit_file_id.trim() : '';
-  const imagekitPath =
-    typeof body.imagekit_path === 'string' ? body.imagekit_path.trim() : '';
+  const bucketName =
+    typeof body.bucket_name === 'string' && body.bucket_name.trim()
+      ? body.bucket_name.trim()
+      : storageConfig?.bucket || '';
+  const objectKey =
+    typeof body.object_key === 'string' ? body.object_key.trim() : '';
+  const thumbnailKey =
+    typeof body.thumbnail_key === 'string' && body.thumbnail_key.trim()
+      ? body.thumbnail_key.trim()
+      : null;
   const videoUrl =
     typeof body.video_url === 'string' ? body.video_url.trim() : '';
   const durationSeconds = Number(body.duration_seconds);
@@ -58,18 +72,32 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (!imagekitFileId || !imagekitPath) {
+  if (!bucketName || !objectKey || !isSafeObjectKey(objectKey)) {
     return NextResponse.json(
-      { error: 'ImageKit file metadata is required.' },
+      { error: 'Valid Yandex Cloud object metadata is required.' },
       { status: 400 },
     );
   }
-  if (!videoUrl.startsWith('https://ik.imagekit.io/')) {
+  if (thumbnailKey && !isSafeObjectKey(thumbnailKey)) {
+    return NextResponse.json(
+      { error: 'Invalid thumbnail object key.' },
+      { status: 400 },
+    );
+  }
+
+  const expectedBucket = storageConfig?.bucket || bucketName;
+  if (!isAllowedYandexObjectUrl(videoUrl, expectedBucket)) {
     return NextResponse.json(
       {
         error:
-          'Only ImageKit HTTPS URLs (https://ik.imagekit.io/...) can be saved to Supabase.',
+          'Only HTTPS URLs from your configured Yandex Cloud Object Storage bucket can be saved.',
       },
+      { status: 400 },
+    );
+  }
+  if (thumbnailUrl && !isAllowedYandexObjectUrl(thumbnailUrl, expectedBucket)) {
+    return NextResponse.json(
+      { error: 'Thumbnail URL must belong to your Yandex Cloud bucket.' },
       { status: 400 },
     );
   }
@@ -79,29 +107,15 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (thumbnailUrl) {
-    try {
-      const parsed = new URL(thumbnailUrl);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        return NextResponse.json(
-          { error: 'Thumbnail URL must use HTTP or HTTPS.' },
-          { status: 400 },
-        );
-      }
-    } catch {
-      return NextResponse.json(
-        { error: 'Invalid thumbnail URL.' },
-        { status: 400 },
-      );
-    }
-  }
 
   const { data, error } = await supabase
     .from('videos')
     .insert({
       title,
-      imagekit_file_id: imagekitFileId,
-      imagekit_path: imagekitPath,
+      storage_provider: 'yandex',
+      bucket_name: expectedBucket,
+      object_key: objectKey,
+      thumbnail_key: thumbnailKey,
       video_url: videoUrl,
       duration_seconds: Math.round(durationSeconds * 100) / 100,
       thumbnail_url: thumbnailUrl,
@@ -109,7 +123,7 @@ export async function POST(request: Request) {
       level,
     })
     .select(
-      'id, title, imagekit_file_id, imagekit_path, video_url, duration_seconds, thumbnail_url, language, level, created_at',
+      'id, title, storage_provider, bucket_name, object_key, thumbnail_key, video_url, duration_seconds, thumbnail_url, language, level, created_at',
     )
     .single();
 

@@ -448,7 +448,7 @@ export function ActivityBuilderView({
       return;
     }
     if (!selectedVideo) {
-      setError('Please choose a video from the reusable ImageKit library.');
+      setError('Please choose a video from your video library.');
       return;
     }
     if (checkpoints.length === 0) {
