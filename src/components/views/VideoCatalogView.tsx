@@ -25,6 +25,7 @@ import {
   readLocalVideoDuration,
   resolveVideoThumbnailUrl,
 } from '@/utils/media';
+import { optimizeMp4ForWeb } from '@/utils/mp4Faststart';
 
 const CEFR_LEVELS = [
   'A1',
@@ -111,6 +112,7 @@ export function VideoCatalogView() {
   const [prepProgress, setPrepProgress] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState<'optimizing' | 'uploading' | 'saving'>('uploading');
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const modalPanelRef = useRef<HTMLDivElement | null>(null);
@@ -314,15 +316,21 @@ export function VideoCatalogView() {
     }
 
     setIsUploading(true);
-    setUploadProgress(4);
+    setUploadStage('optimizing');
+    setUploadProgress(2);
     try {
-      const [duration, thumbnailBlob] = await Promise.all([
+      const [duration, thumbnailBlob, faststartResult] = await Promise.all([
         detectedDuration !== null
           ? Promise.resolve(detectedDuration)
           : readLocalVideoDuration(selectedFile),
         captureVideoThumbnailBlob(selectedFile, 2),
+        optimizeMp4ForWeb(selectedFile),
       ]);
+      const uploadBlob = faststartResult.blob;
       const parsedDuration = Math.max(1, duration || 60);
+
+      setUploadStage('uploading');
+      setUploadProgress(4);
 
       const presignRes = await fetch('/api/storage/presign', {
         method: 'POST',
@@ -331,7 +339,7 @@ export function VideoCatalogView() {
           title: title.trim(),
           fileName: selectedFile.name,
           contentType: selectedFile.type || 'video/mp4',
-          fileSize: selectedFile.size,
+          fileSize: uploadBlob.size,
           includeThumbnail: Boolean(thumbnailBlob && thumbnailBlob.size > 0),
           thumbnailSize: thumbnailBlob?.size || 0,
         }),
@@ -348,7 +356,7 @@ export function VideoCatalogView() {
 
       const videoUpload = await putFileWithProgress(
         presign.video.upload_url,
-        selectedFile,
+        uploadBlob,
         presign.video.content_type,
         (pct) => setUploadProgress(Math.max(4, Math.round(pct * 0.88))),
       );
@@ -364,6 +372,7 @@ export function VideoCatalogView() {
       let savedThumbUrl: string | null = null;
 
       if (thumbnailBlob && presign.thumbnail) {
+        setUploadStage('saving');
         setUploadProgress(92);
         try {
           const thumbUpload = await putFileWithProgress(
@@ -381,6 +390,7 @@ export function VideoCatalogView() {
         }
       }
 
+      setUploadStage('saving');
       setUploadProgress(98);
       const saved = await addVideo({
         title: title.trim(),
@@ -406,13 +416,18 @@ export function VideoCatalogView() {
       setLevel('');
       clearSelectedFile();
       setIsUploadModalOpen(false);
-      setFeedback('Video uploaded to Yandex Cloud and saved to your library.');
+      setFeedback(
+        faststartResult.optimized
+          ? 'Video optimized for faster web playback, uploaded to Yandex Cloud, and saved to your library.'
+          : 'Video uploaded to Yandex Cloud and saved to your library.',
+      );
     } catch {
       setError(
         'Network error while uploading to Yandex Cloud. Check your connection and bucket CORS settings.',
       );
     } finally {
       setIsUploading(false);
+      setUploadStage('uploading');
       setUploadProgress(0);
     }
   };
@@ -692,9 +707,11 @@ export function VideoCatalogView() {
                       <div className="flex items-center gap-2 text-sm font-semibold text-app-heading">
                         <Loader2 className="h-4 w-4 animate-spin text-app-accent-text" aria-hidden="true" />
                         <span>
-                          {uploadProgress < 100
-                            ? `Uploading video... ${uploadProgress}%`
-                            : 'Finishing upload...'}
+                          {uploadStage === 'optimizing'
+                            ? 'Optimizing video for fast playback...'
+                            : uploadStage === 'saving' || uploadProgress >= 100
+                              ? 'Finishing upload...'
+                              : `Uploading video... ${uploadProgress}%`}
                         </span>
                       </div>
                       <p className="max-w-full truncate font-mono text-xs text-app-ink/55">
@@ -860,9 +877,11 @@ export function VideoCatalogView() {
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 )}
                 {isUploading
-                  ? uploadProgress < 100
-                    ? `Uploading ${uploadProgress}%...`
-                    : 'Finishing upload...'
+                  ? uploadStage === 'optimizing'
+                    ? 'Optimizing video...'
+                    : uploadStage === 'saving' || uploadProgress >= 100
+                      ? 'Finishing upload...'
+                      : `Uploading ${uploadProgress}%...`
                   : isPreparing
                     ? 'Loading video...'
                     : 'Save to library'}
